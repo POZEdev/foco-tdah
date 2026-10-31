@@ -22,6 +22,16 @@ class Prefs(context: Context) {
             sp.edit().putStringSet("allowed", HashSet(v)).apply()
         }
 
+    /** Apps que distraem: a cada 3 minutos neles, o app pergunta o que está acontecendo. */
+    var watched: Set<String>
+        get() {
+            if (!sp.contains("watched")) return DEFAULT_WATCHED.toSet()
+            return HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet())
+        }
+        set(v) {
+            sp.edit().putStringSet("watched", HashSet(v)).apply()
+        }
+
     var pin: String
         get() = sp.getString("pin", "") ?: ""
         set(v) {
@@ -46,6 +56,20 @@ class Prefs(context: Context) {
             sp.edit().putInt("endHour", v).apply()
         }
 
+    /** Até quando um app fica bloqueado depois de "estou procrastinando". */
+    fun blockedUntil(pkg: String): Long = sp.getLong("blk_$pkg", 0L)
+
+    fun setBlocked(pkg: String, until: Long) {
+        sp.edit().putLong("blk_$pkg", until).apply()
+    }
+
+    /** Até quando o app fica sem perguntas depois de "estou estudando". */
+    fun studyUntil(pkg: String): Long = sp.getLong("stu_$pkg", 0L)
+
+    fun setStudy(pkg: String, until: Long) {
+        sp.edit().putLong("stu_$pkg", until).apply()
+    }
+
     fun sessionActive(): Boolean = System.currentTimeMillis() < sessionEnd
 
     fun scheduleActive(): Boolean {
@@ -58,4 +82,22 @@ class Prefs(context: Context) {
     }
 
     fun focusActive(): Boolean = sessionActive() || scheduleActive()
+
+    companion object {
+        const val CHECK_MS = 3 * 60_000L
+        const val BLOCK_MS = 25 * 60_000L
+        const val STUDY_MS = 25 * 60_000L
+
+        val DEFAULT_WATCHED = listOf(
+            "com.google.android.youtube",
+            "com.instagram.android",
+            "com.zhiliaoapp.musically",
+            "com.ss.android.ugc.trill",
+            "com.facebook.katana",
+            "com.twitter.android",
+            "com.reddit.frontpage",
+            "com.kwai.video",
+            "com.snapchat.android"
+        )
+    }
 }

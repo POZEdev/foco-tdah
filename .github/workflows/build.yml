@@ -19,7 +19,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: Aceitar licencas do Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -33,9 +34,9 @@ jobs:
           name: FocoTDAH-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publicar na página de Releases
+      - name: Publicar na pagina de Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Foco TDAH (último build)
+          name: Foco TDAH (ultimo build)
           files: app/build/outputs/apk/debug/app-debug.apk

@@ -1,18 +1,23 @@
 package com.gabriel.focotdah
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,6 +39,7 @@ class MainActivity : Activity() {
     // Controles que ficam travados enquanto o foco está ativo.
     private val lockable = mutableListOf<View>()
     private val appChecks = mutableListOf<Pair<String, CheckBox>>()
+    private val watchedChecks = mutableListOf<Pair<String, CheckBox>>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -46,6 +52,12 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
 
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -54,10 +66,24 @@ class MainActivity : Activity() {
         scroll.addView(col)
         setContentView(scroll)
 
-        col.addView(label("Foco TDAH", 28f, true))
+        // ---- Cabeçalho com a logo ----
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.logo_flor) }
+        header.addView(logo, LinearLayout.LayoutParams(dp(72), dp(72)))
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        titles.addView(label("Foco Maria Flor", 26f, true))
+        titles.addView(label("Foco pra estar presente e ser o melhor pai.", 13f, false))
+        header.addView(titles)
+        col.addView(header)
 
         statusView = label("", 18f, true)
-        col.addView(statusView, lp())
+        col.addView(statusView, lp(18))
 
         serviceBtn = Button(this).apply {
             text = "Ativar bloqueio (Acessibilidade)"
@@ -68,8 +94,8 @@ class MainActivity : Activity() {
         col.addView(serviceBtn, lp())
         col.addView(
             label(
-                "Se o Android não deixar ativar: Configurações > Apps > Foco TDAH > menu ⋮ > " +
-                    "Permitir configurações restritas. Depois vá em Acessibilidade > Apps instalados > Foco TDAH.",
+                "Se o Android não deixar ativar: Configurações > Apps > Foco Maria Flor > menu ⋮ > " +
+                    "Permitir configurações restritas. Depois vá em Acessibilidade > Apps instalados > Foco Maria Flor.",
                 13f, false
             ), lp()
         )
@@ -94,6 +120,7 @@ class MainActivity : Activity() {
                 askPin {
                     prefs.sessionEnd = 0L
                     refresh()
+                    if (isServiceEnabled()) Notif.update(this@MainActivity, prefs)
                 }
             }
         }
@@ -118,6 +145,7 @@ class MainActivity : Activity() {
                     prefs.scheduleOn = scheduleCheck.isChecked
                     toast("Horário salvo")
                     refresh()
+                    if (isServiceEnabled()) Notif.update(this@MainActivity, prefs)
                 }
             }
         }
@@ -155,13 +183,7 @@ class MainActivity : Activity() {
         col.addView(savePin, lp())
         lockable.addAll(listOf(pinEdit, savePin))
 
-        // ---- Apps permitidos ----
-        col.addView(label("Apps permitidos durante o foco", 20f, true), lp(26))
-        col.addView(
-            label("Marque só o que é necessário para o trabalho (ex.: WhatsApp de trabalho, e-mail, Teams).", 13f, false),
-            lp(4)
-        )
-
+        // Lista de apps instalados (usada nas duas listas abaixo).
         val pm = packageManager
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(launcherIntent, 0)
@@ -169,6 +191,45 @@ class MainActivity : Activity() {
             .filter { it.first != packageName }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
+
+        // ---- Apps que distraem (alerta a cada 3 min) ----
+        col.addView(label("Apps que distraem", 20f, true), lp(26))
+        col.addView(
+            label(
+                "Fora do foco, a cada 3 minutos num desses apps aparece a pergunta: " +
+                    "estou estudando (para de perguntar por 25 min), estou procrastinando " +
+                    "(bloqueia o app por 25 min) ou dispensar (pergunta de novo em 3 min).",
+                13f, false
+            ), lp(4)
+        )
+        val watchedNow = prefs.watched
+        for ((pkg, name) in apps) {
+            val cb = CheckBox(this).apply {
+                text = name
+                isChecked = pkg in watchedNow
+            }
+            watchedChecks.add(pkg to cb)
+            lockable.add(cb)
+            col.addView(cb)
+        }
+        val saveWatched = Button(this).apply {
+            text = "Salvar apps que distraem"
+            setOnClickListener {
+                requirePin {
+                    prefs.watched = watchedChecks.filter { it.second.isChecked }.map { it.first }.toSet()
+                    toast("Apps salvos")
+                }
+            }
+        }
+        col.addView(saveWatched, lp(16))
+        lockable.add(saveWatched)
+
+        // ---- Apps permitidos ----
+        col.addView(label("Apps permitidos durante o foco", 20f, true), lp(26))
+        col.addView(
+            label("Marque só o que é necessário para o trabalho (ex.: WhatsApp de trabalho, e-mail, Teams).", 13f, false),
+            lp(4)
+        )
         val allowedNow = prefs.allowed
         for ((pkg, name) in apps) {
             val cb = CheckBox(this).apply {
@@ -196,11 +257,21 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(tick)
+        if (isServiceEnabled()) Notif.update(this, prefs)
     }
 
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (isServiceEnabled()) Notif.update(this, prefs)
     }
 
     private fun refresh() {
@@ -210,7 +281,7 @@ class MainActivity : Activity() {
             val left = ((prefs.sessionEnd - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
             sb.append(String.format("🔒 Foco ativo: faltam %02d:%02d", left / 60, left % 60))
         } else if (prefs.scheduleActive()) {
-            sb.append("🔒 Horário de trabalho ativo (até ${prefs.endHour}h)")
+            sb.append("🔒 Horário de trabalho ativo (até " + prefs.endHour + "h)")
         } else {
             sb.append("🔓 Livre")
         }
@@ -228,7 +299,7 @@ class MainActivity : Activity() {
         val enabled = Settings.Secure.getString(
             contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        return enabled.contains("$packageName/")
+        return enabled.contains(packageName + "/")
     }
 
     private fun confirmSession(minutes: Int) {
@@ -239,6 +310,7 @@ class MainActivity : Activity() {
                 val end = System.currentTimeMillis() + minutes * 60_000L
                 if (end > prefs.sessionEnd) prefs.sessionEnd = end
                 refresh()
+                if (isServiceEnabled()) Notif.update(this, prefs)
             }
             .setNegativeButton("Cancelar", null)
             .show()

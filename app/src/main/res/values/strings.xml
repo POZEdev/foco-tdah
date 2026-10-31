@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Foco TDAH</string>
+    <string name="service_desc">Detecta qual app está aberto e volta para a tela inicial quando o modo foco está ativo e o app não é permitido.</string>
+</resources>

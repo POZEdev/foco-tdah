@@ -8,6 +8,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.gabriel.focotdah.device.Device
 import com.gabriel.focotdah.domain.Budget
+import com.gabriel.focotdah.domain.Countdown
+import java.time.LocalDate
 import com.gabriel.focotdah.domain.Stats
 import java.time.YearMonth
 
@@ -36,6 +38,32 @@ class WeekScreen(host: Host) : Screen(host) {
         val todos = store.todos()
         val now = today.now()
 
+        // marcos: mudança e Maria Flor
+        val day = now.toLocalDate()
+        val marks = ui.card(strong = true, padDp = 20)
+        marks.addView(ui.text("Marcos", 13f, ui.dim))
+        val mv = Countdown.until("a mudança para Resende (28/11)", day, Countdown.moveDate(day))
+        if (mv.isNotEmpty()) marks.addView(ui.text(mv, 16f, ui.ink, true), ui.lp(top = 8))
+        val birth = store.birthDay
+        if (birth <= 0L) {
+            marks.addView(ui.text("Maria Flor chega no começo de dezembro.", 15f, ui.ink), ui.lp(top = 8))
+            marks.addView(ui.pill("Ela nasceu: marcar a data", accent = true, small = true) {
+                val c = java.util.Calendar.getInstance()
+                android.app.DatePickerDialog(host.activity, { _, y, m, d ->
+                    store.birthDay = LocalDate.of(y, m + 1, d).toEpochDay()
+                    host.reload()
+                }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).show()
+            }, ui.lp(top = 12))
+        } else {
+            val age = Countdown.age(LocalDate.ofEpochDay(birth), day)
+            marks.addView(ui.text("Maria Flor tem " + age, 16f, ui.ink, true), ui.lp(top = 8))
+            marks.addView(ui.pill("Corrigir a data", small = true) {
+                store.birthDay = 0L
+                host.reload()
+            }, ui.lp(top = 12))
+        }
+        col.addView(marks, ui.lp(top = 4))
+
         // semana
         val perDay = Stats.minutesByWeekday(log, now, today.zone)
         var total = 0
@@ -44,7 +72,7 @@ class WeekScreen(host: Host) : Screen(host) {
         val week = ui.card(strong = true, padDp = 20)
         week.addView(ui.text("Esta semana · " + Stats.formatMinutes(total), 15f, ui.ink, true))
         week.addView(chart(perDay, maxDay, now.dayOfWeek.value - 1), ui.lp(top = 14))
-        col.addView(week, ui.lp(top = 4))
+        col.addView(week, ui.lp(top = 12))
 
         // o que foi feito
         val counts = Stats.countsThisWeek(log, now, today.zone)
@@ -61,6 +89,23 @@ class WeekScreen(host: Host) : Screen(host) {
             }
         }
         col.addView(done, ui.lp(top = 12))
+
+        // revisão da semana para levar ao Claude
+        val rev = ui.card()
+        rev.addView(ui.text("Revisão da semana", 13f, ui.dim))
+        rev.addView(ui.text("Copia um resumo (tempo, o que fez, ideias) para conversar com o Claude e ajustar a próxima semana.", 14f, ui.ink), ui.lp(top = 8))
+        rev.addView(ui.pill("Copiar revisão", accent = true, small = true) {
+            val sb = StringBuilder("Revisão da semana — tempo total: " + Stats.formatMinutes(total) + "\n")
+            for (t in todos) {
+                val n = counts[t.id] ?: 0
+                if (n > 0) sb.append("- " + t.title + " ×" + n + "\n")
+            }
+            for (i in store.ideas().takeLast(10)) sb.append("Ideia: " + i.second + "\n")
+            if (mv.isNotEmpty()) sb.append(mv + "\n")
+            Device.copyText(host.activity, sb.toString())
+            host.toast("Copiado. Cole na conversa com o Claude.")
+        }, ui.lp(top = 12))
+        col.addView(rev, ui.lp(top = 12))
 
         // mês
         val ym = YearMonth.from(now)

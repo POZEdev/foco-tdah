@@ -40,6 +40,26 @@ object Device {
         ctx.packageManager.getLaunchIntentForPackage(pkg) != null
 
     /** Abre o Obtainium, que atualiza o Foco com um toque. */
+    /** Ícone real de um app instalado (null se não estiver instalado). */
+    fun appIcon(ctx: Context, pkg: String): android.graphics.drawable.Drawable? =
+        try { ctx.packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null }
+
+    /** Abre uma tela de ajustes; se não existir no aparelho, cai nos ajustes gerais. */
+    fun openSettings(ctx: Context, action: String, pkg: String? = null): Boolean {
+        return try {
+            val i = Intent(action)
+            if (pkg != null) i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            true
+        } catch (e: Exception) {
+            try {
+                ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (e2: Exception) { false }
+        }
+    }
+
     fun openUpdater(ctx: Context): Boolean =
         launch(ctx, "dev.imranr.obtainium") || launch(ctx, "dev.imranr.obtainium.fdroid")
 

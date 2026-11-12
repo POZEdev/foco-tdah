@@ -12,7 +12,7 @@ import com.gabriel.focotdah.domain.Rules
 object Dialogs {
 
     /** Propósito + tempo antes de abrir um app que distrai. Mostra de onde o tempo sai. */
-    fun purpose(host: Host, app: AppInfo, group: Group, hidden: Boolean) {
+    fun purpose(host: Host, app: AppInfo, group: Group, hidden: Boolean, limit: Int? = null) {
         val ui = host.ui
         val next = Today(host.store).queue().firstOrNull()
         val handler = Handler(Looper.getMainLooper())
@@ -44,7 +44,7 @@ object Dialogs {
                 Device.launch(host.activity, app.pkg)
             }
 
-            val short = if (Rules.needsPurpose(group, false)) 10 else 5
+            val short = if (limit != null && limit > 0) limit else if (Rules.needsPurpose(group, false)) 10 else 5
             val p10 = ui.pill("Abrir " + short + " min", accent = true) { go(short) }
             val p20 = ui.pill("Abrir " + (short * 2) + " min") { go(short * 2) }
             p10.alpha = 0.4f

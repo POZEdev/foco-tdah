@@ -40,6 +40,7 @@ object Dialogs {
                 Device.scheduleTimeUp(host.activity, app.label, minutes)
                 host.store.sessionApp = app.label
                 host.store.sessionStart = System.currentTimeMillis()
+                com.gabriel.focotdah.device.Live.show(host.activity, app.pkg, app.label, et.text.toString().trim(), minutes)
                 d.dismiss()
                 if (search) {
                     com.gabriel.focotdah.device.Links.youtubeSearch(host.activity, et.text.toString().trim())

@@ -20,7 +20,7 @@ class RulesTest {
     @Test
     fun lockOnAsksForEveryNonBankGroup() {
         for (g in Group.values()) {
-            if (g != Group.BANK && g != Group.NAV) assertTrue(g.name, Rules.needsPurpose(g, true))
+            if (!Rules.isFree(g)) assertTrue(g.name, Rules.needsPurpose(g, true))
         }
     }
 
@@ -30,6 +30,18 @@ class RulesTest {
         assertEquals(Entry.DIRECT, Rules.entryFor(Group.NAV, true))
         assertEquals(0, Rules.purposeDelaySeconds(Group.NAV))
         assertEquals(Group.NAV, Rules.classify("com.waze"))
+    }
+
+    @Test
+    fun openGroupAndPerAppLimits() {
+        assertEquals(Group.OPEN, Rules.classify("dev.imranr.obtainium"))
+        assertEquals(Entry.DIRECT, Rules.entryFor(Group.OPEN, true))
+        assertEquals(Entry.DIRECT, Rules.entryFor(Group.VIDEO, true, 0))
+        assertEquals(Entry.DIRECT_WITH_LIMIT, Rules.entryFor(Group.TOOLS, false, 15))
+        assertEquals(Entry.PURPOSE, Rules.entryFor(Group.VIDEO, false, 15))
+        assertEquals(Entry.PURPOSE, Rules.entryFor(Group.TOOLS, true, null))
+        assertEquals(15, Rules.limitMinutes(true, 15))
+        assertEquals(5, Rules.limitMinutes(true, null))
     }
 
     @Test

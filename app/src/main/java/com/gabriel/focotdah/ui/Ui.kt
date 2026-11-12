@@ -61,6 +61,13 @@ class Ui(val activity: Activity) {
     val accent2: Int = Color.parseColor("#C9A7F5")
     val dark: Int = Color.parseColor("#14161C")
 
+    /** Aparelho deitado? */
+    fun landscape(): Boolean =
+        activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    /** Margem de cima das telas: menor quando deitado. */
+    fun top(): Int = if (landscape()) dp(12) else dp(34)
+
     fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density + 0.5f).toInt()
 
     // ---------- vidro ----------

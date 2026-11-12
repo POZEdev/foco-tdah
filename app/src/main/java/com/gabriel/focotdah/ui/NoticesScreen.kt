@@ -39,7 +39,17 @@ class NoticesScreen(host: Host) : Screen(host) {
             for ((pkg, list) in byPkg) {
                 val app = apps.firstOrNull { it.pkg == pkg }
                 val c = ui.card(padDp = 18)
-                c.addView(ui.text((app?.label ?: pkg) + " · " + list.size, 15f, ui.ink, true))
+                val top = ui.row()
+                val icon = app?.icon ?: Device.appIcon(host.activity, pkg)
+                if (icon != null) {
+                    val iv = android.widget.ImageView(host.activity)
+                    iv.setImageDrawable(icon)
+                    val ip = android.widget.LinearLayout.LayoutParams(ui.dp(32), ui.dp(32))
+                    ip.rightMargin = ui.dp(12)
+                    top.addView(iv, ip)
+                }
+                top.addView(ui.text((app?.label ?: pkg) + " · " + list.size, 15f, ui.ink, true), ui.lp(weight = 1f))
+                c.addView(top)
                 for (h in list.take(3)) {
                     val line = if (h.title.isBlank()) h.text else if (h.text.isBlank()) h.title else h.title + ": " + h.text
                     val t = ui.text(line, 13f, ui.dim)
@@ -59,6 +69,12 @@ class NoticesScreen(host: Host) : Screen(host) {
                     host.reload()
                 }, ui.lp(weight = 1f))
                 c.addView(r, ui.lp(top = 12))
+                c.addView(ui.pill("Este app sempre passa", small = true) {
+                    store.setAppPass(pkg, true)
+                    store.clearHeld(pkg)
+                    host.toast((app?.label ?: "App") + ": avisos aparecem na hora.")
+                    host.reload()
+                }, ui.lp(top = 8))
                 root.addView(c, ui.lp(top = 12))
             }
             root.addView(ui.pill("Dispensar todos", small = true) {

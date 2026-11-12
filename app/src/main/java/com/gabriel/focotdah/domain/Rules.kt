@@ -54,10 +54,21 @@ object Rules {
         Group.SHOP, Group.VIDEO, Group.OTHER -> Entry.PURPOSE
     }
 
+    /** Pergunta o propósito? Bancos nunca; distrações sempre; os demais quando a trava geral está ligada. */
+    fun needsPurpose(group: Group, purposeAll: Boolean): Boolean =
+        group != Group.BANK && (purposeAll || group in FRICTION_GROUPS)
+
+    fun entryFor(group: Group, purposeAll: Boolean): Entry =
+        if (needsPurpose(group, purposeAll)) Entry.PURPOSE else entry(group)
+
     fun commLimitMinutes(workTime: Boolean): Int = if (workTime) 5 else 10
 
-    /** Espera antes de poder abrir um app que distrai. */
-    fun purposeDelaySeconds(group: Group): Int = if (group in FRICTION_GROUPS) 10 else 0
+    /** Espera antes de abrir: 10 s para o que distrai, 3 s para os demais, nada para bancos. */
+    fun purposeDelaySeconds(group: Group): Int = when {
+        group == Group.BANK -> 0
+        group in FRICTION_GROUPS -> 10
+        else -> 3
+    }
 
     private val DOORS = listOf(
         "com.android.chrome", "org.mozilla", "com.sec.android.app.sbrowser",

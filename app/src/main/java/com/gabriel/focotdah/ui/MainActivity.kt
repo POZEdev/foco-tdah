@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -14,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.gabriel.focotdah.data.Store
 import com.gabriel.focotdah.device.Device
+import kotlin.math.abs
 
 /**
  * Tela inicial do Android (launcher). Só cuida de navegar entre telas e das transições.
@@ -85,6 +87,76 @@ class MainActivity : Activity(), Host {
         ) {
             requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         }
+    }
+
+    /** Girou o aparelho: reconstrói a tela atual sem perder onde você estava. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val top = stack.lastOrNull() ?: "home"
+        if (!top.startsWith("edit:")) reload()
+        container.requestApplyInsets()
+    }
+
+    // ---------- deslizar para trocar de tela ----------
+    private val pager = listOf("home", "wheel", "more")
+    private var swX = 0f
+    private var swY = 0f
+    private var swOk = false
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            swX = e.rawX
+            swY = e.rawY
+            val top = stack.lastOrNull() ?: "home"
+            swOk = !top.startsWith("edit:") && !swipeBlocked(container, e.rawX.toInt(), e.rawY.toInt())
+        }
+        val handled = super.dispatchTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_UP && swOk) {
+            val dx = e.rawX - swX
+            val dy = e.rawY - swY
+            if (abs(dx) > ui.dp(110) && abs(dy) < abs(dx) * 0.5f) swipe(dx < 0)
+        }
+        return handled
+    }
+
+    /** Áreas que usam o gesto horizontal (a roda, listas que rolam de lado) não trocam de tela. */
+    private fun swipeBlocked(v: View, x: Int, y: Int): Boolean {
+        if (v.visibility != View.VISIBLE) return false
+        if (v is SwipeGuard || v.tag == "noswipe") {
+            val loc = IntArray(2)
+            v.getLocationOnScreen(loc)
+            val inside = x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height
+            if (inside) {
+                if (v is SwipeGuard) {
+                    if (v.blocks(x, y)) return true
+                } else {
+                    return true
+                }
+            }
+        }
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) if (swipeBlocked(v.getChildAt(i), x, y)) return true
+        }
+        return false
+    }
+
+    private fun swipe(left: Boolean) {
+        val top = stack.lastOrNull() ?: return
+        val i = pager.indexOf(top)
+        if (i >= 0) {
+            val n = i + (if (left) 1 else -1)
+            if (n in pager.indices) goTop(pager[n], left)
+        } else if (!left) {
+            back()
+        }
+    }
+
+    /** Troca entre as telas principais (Hoje, Roda, Mais) sem empilhar. */
+    private fun goTop(name: String, forward: Boolean) {
+        stack.clear()
+        stack.add("home")
+        if (name != "home") stack.add(name)
+        show(name, animate = true, forward = forward)
     }
 
     override fun onResume() {

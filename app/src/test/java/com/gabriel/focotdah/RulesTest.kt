@@ -20,8 +20,16 @@ class RulesTest {
     @Test
     fun lockOnAsksForEveryNonBankGroup() {
         for (g in Group.values()) {
-            if (g != Group.BANK) assertTrue(g.name, Rules.needsPurpose(g, true))
+            if (g != Group.BANK && g != Group.NAV) assertTrue(g.name, Rules.needsPurpose(g, true))
         }
+    }
+
+    @Test
+    fun navigationIsNeverLocked() {
+        assertFalse(Rules.needsPurpose(Group.NAV, true))
+        assertEquals(Entry.DIRECT, Rules.entryFor(Group.NAV, true))
+        assertEquals(0, Rules.purposeDelaySeconds(Group.NAV))
+        assertEquals(Group.NAV, Rules.classify("com.waze"))
     }
 
     @Test

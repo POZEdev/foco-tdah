@@ -171,9 +171,9 @@ class Ui(val activity: Activity) {
     }
 
     /** Botão só com ícone (vidro ou destaque). O conteúdo é qualquer View. */
-    fun iconButton(content: View, accent: Boolean = false, onClick: () -> Unit): android.widget.FrameLayout {
+    fun iconButton(content: View, accent: Boolean = false, bare: Boolean = false, onClick: () -> Unit): android.widget.FrameLayout {
         val f = android.widget.FrameLayout(activity)
-        f.background = if (accent) accentBg(22) else glass(22)
+        if (!bare) f.background = if (accent) accentBg(22) else glass(22)
         f.setPadding(dp(8), dp(8), dp(8), dp(8))
         f.addView(content, android.widget.FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
         press(f)

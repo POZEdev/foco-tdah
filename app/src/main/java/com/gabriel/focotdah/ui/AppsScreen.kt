@@ -73,9 +73,12 @@ class AppsScreen(host: Host) : Screen(host) {
             }
             val c = ui.card(padDp = 16)
             c.addView(ui.text(g.label, 12f, ui.accent, true))
-            c.addView(ui.text(g.hint, 11f, ui.faint), ui.lp(top = 2))
+            val hint = if (Rules.needsPurpose(g, store.purposeAll) && !Rules.needsPurpose(g, false)) "propósito rápido antes de abrir" else g.hint
+            c.addView(ui.text(hint, 11f, ui.faint), ui.lp(top = 2))
+            val counts = items.groupingBy { it.label }.eachCount()
             for (a in items) {
-                val t = ui.text(a.label, 18f, if (hidden) ui.faint else ui.ink)
+                val shown = if ((counts[a.label] ?: 1) > 1) a.label + " (" + a.pkg.split(".").getOrElse(1) { a.pkg } + ")" else a.label
+                val t = ui.text(shown, 18f, if (hidden) ui.faint else ui.ink)
                 t.setPadding(0, ui.dp(11), 0, ui.dp(11))
                 t.setOnClickListener { openApp(a, g) }
                 t.setOnLongClickListener { changeGroup(a); true }
@@ -87,7 +90,7 @@ class AppsScreen(host: Host) : Screen(host) {
 
     private fun openApp(a: AppInfo, g: Group) {
         val hiddenNow = Rules.isHidden(g, today.mode(), today.work())
-        when (Rules.entry(g)) {
+        when (Rules.entryFor(g, store.purposeAll)) {
             Entry.DIRECT -> Device.launch(host.activity, a.pkg)
             Entry.DIRECT_WITH_LIMIT -> {
                 val min = Rules.commLimitMinutes(today.work())

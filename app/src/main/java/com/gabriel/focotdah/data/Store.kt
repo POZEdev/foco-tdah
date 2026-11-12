@@ -2,11 +2,15 @@ package com.gabriel.focotdah.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.gabriel.focotdah.domain.Defaults
 import com.gabriel.focotdah.domain.DoneEntry
 import com.gabriel.focotdah.domain.Group
+import com.gabriel.focotdah.domain.Kind
 import com.gabriel.focotdah.domain.Mode
+import com.gabriel.focotdah.domain.Todo
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 
 /** Persistência simples (SharedPreferences + JSON). Só guarda dados; regras ficam em domain/. */
 class Store(context: Context) {
@@ -30,6 +34,88 @@ class Store(context: Context) {
         get() = sp.getLong("babyUntil", 0L)
         set(v) { sp.edit().putLong("babyUntil", v).apply() }
 
+    /** Atividade em andamento (começada com o botão Começar) e quando o tempo acaba. */
+    var activeId: String?
+        get() = sp.getString("activeId", null)
+        set(v) { sp.edit().putString("activeId", v).apply() }
+
+    var activeUntil: Long
+        get() = sp.getLong("activeUntil", 0L)
+        set(v) { sp.edit().putLong("activeUntil", v).apply() }
+
+    fun clearActive() {
+        sp.edit().remove("activeId").remove("activeUntil").apply()
+    }
+
+    // ---------- atividades (editáveis) ----------
+    fun todos(): List<Todo> {
+        val raw = sp.getString("todos", null) ?: return Defaults.todos()
+        return try {
+            val arr = JSONArray(raw)
+            val out = ArrayList<Todo>()
+            for (i in 0 until arr.length()) out.add(todoFromJson(arr.getJSONObject(i)))
+            out
+        } catch (e: Exception) {
+            Defaults.todos()
+        }
+    }
+
+    fun saveTodos(list: List<Todo>) {
+        val arr = JSONArray()
+        for (t in list) arr.put(todoToJson(t))
+        sp.edit().putString("todos", arr.toString()).apply()
+    }
+
+    fun resetTodos() {
+        sp.edit().remove("todos").apply()
+    }
+
+    private fun todoToJson(t: Todo): JSONObject {
+        val days = JSONArray()
+        for (d in t.days) days.put(d.value)
+        val o = JSONObject()
+        o.put("id", t.id)
+        o.put("title", t.title)
+        o.put("min", t.minutes)
+        o.put("step", t.firstStep)
+        o.put("kind", t.kind.name)
+        o.put("days", days)
+        o.put("s", t.startMin)
+        o.put("e", t.endMin)
+        o.put("wk", t.perWeek)
+        o.put("once", t.once)
+        o.put("off", t.offWork)
+        o.put("after", t.afterId ?: "")
+        o.put("prio", t.priority)
+        o.put("on", t.active)
+        return o
+    }
+
+    private fun todoFromJson(o: JSONObject): Todo {
+        val days = HashSet<DayOfWeek>()
+        val arr = o.getJSONArray("days")
+        for (i in 0 until arr.length()) days.add(DayOfWeek.of(arr.getInt(i)))
+        val after = o.optString("after", "")
+        val kind = try { Kind.valueOf(o.getString("kind")) } catch (e: Exception) { Kind.TASK }
+        return Todo(
+            id = o.getString("id"),
+            title = o.getString("title"),
+            minutes = o.getInt("min"),
+            firstStep = o.getString("step"),
+            kind = kind,
+            days = days,
+            startMin = o.getInt("s"),
+            endMin = o.getInt("e"),
+            perWeek = o.getBoolean("wk"),
+            once = o.getBoolean("once"),
+            offWork = o.getBoolean("off"),
+            afterId = if (after.isEmpty()) null else after,
+            priority = o.getInt("prio"),
+            active = o.getBoolean("on")
+        )
+    }
+
+    // ---------- registro ----------
     fun log(): List<DoneEntry> {
         val out = ArrayList<DoneEntry>()
         try {
@@ -83,6 +169,7 @@ class Store(context: Context) {
         sp.edit().putString("groups", o.toString()).apply()
     }
 
+    // ---------- ideias ----------
     fun ideas(): List<Pair<Long, String>> {
         val out = ArrayList<Pair<Long, String>>()
         try {

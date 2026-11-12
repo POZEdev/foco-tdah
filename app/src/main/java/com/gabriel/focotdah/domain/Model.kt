@@ -49,6 +49,26 @@ object Defaults {
 
     fun todos(): List<Todo> = listOf(
         Todo(
+            id = "avo_forro", title = "Falar com o avô: loja de forro e Pix", minutes = 10,
+            firstStep = "Ligar para o avô antes do almoço e confirmar que ele fez o Pix de entrada para a loja do forro",
+            kind = Kind.CONTACT, once = true, startMin = 8 * 60, priority = 0
+        ),
+        Todo(
+            id = "valdilene", title = "Falar com a Valdilene sobre mudar para a casa dela e alinhar com o Lucas", minutes = 20,
+            firstStep = "Chamar a Valdilene e explicar o plano da mudança",
+            kind = Kind.CONTACT, once = true, priority = 1
+        ),
+        Todo(
+            id = "laje", title = "Avisar o Laje que já alinhei com a Valdilene e passar a data da mudança", minutes = 10,
+            firstStep = "Mandar mensagem ao Laje com a data da mudança",
+            kind = Kind.CONTACT, once = true, afterId = "valdilene", priority = 1
+        ),
+        Todo(
+            id = "forro_inicio", title = "O forro começa hoje: confirmar com o avô", minutes = 10,
+            firstStep = "Perguntar ao avô se tudo certo para começar por volta das 14h, quando o Guilherme volta da escola",
+            kind = Kind.CONTACT, days = setOf(DayOfWeek.TUESDAY), startMin = 13 * 60, once = true, priority = 0
+        ),
+        Todo(
             id = "fotos", title = "Fotografar o livro de inglês e as partituras", minutes = 20,
             firstStep = "Abrir a câmera e fotografar as páginas em ordem",
             kind = Kind.TASK, once = true, offWork = true, priority = 2

@@ -72,6 +72,24 @@ class SettingsScreen(host: Host) : Screen(host) {
         }), ui.lp(top = 10))
         root.addView(work, ui.lp(top = 12))
 
+        // lista de apps
+        val appsCard = ui.card(padDp = 20)
+        appsCard.addView(ui.text("Lista de apps", 13f, ui.dim))
+        val iconNames = listOf("Ícones: coloridos", "Ícones: preto e branco", "Ícones: nenhum")
+        appsCard.addView(ui.pill(iconNames[store.iconMode.coerceIn(0, 2)], small = true) {
+            store.iconMode = (store.iconMode + 1) % 3
+            host.reload()
+        }, ui.lp(top = 10))
+        appsCard.addView(ui.pill(if (store.grouped) "Lista: por grupos" else "Lista: ordem alfabética", small = true) {
+            store.grouped = !store.grouped
+            host.reload()
+        }, ui.lp(top = 10))
+        appsCard.addView(ui.pill("Copiar grupos e limites", small = true) {
+            com.gabriel.focotdah.device.Device.copyText(host.activity, store.exportPrefs())
+            host.toast("Copiado. Cole na conversa com o Claude.")
+        }, ui.lp(top = 10))
+        root.addView(appsCard, ui.lp(top = 12))
+
         // tela inicial
         val home = ui.card(padDp = 20)
         home.addView(ui.text("Tela inicial", 13f, ui.dim))
@@ -96,7 +114,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 4.4", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 4.5", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

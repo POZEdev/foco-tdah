@@ -170,6 +170,35 @@ class Ui(val activity: Activity) {
         return t
     }
 
+    /** Botão só com ícone (vidro ou destaque). O conteúdo é qualquer View. */
+    fun iconButton(content: View, accent: Boolean = false, onClick: () -> Unit): android.widget.FrameLayout {
+        val f = android.widget.FrameLayout(activity)
+        f.background = if (accent) accentBg(22) else glass(22)
+        f.setPadding(dp(8), dp(8), dp(8), dp(8))
+        f.addView(content, android.widget.FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+        press(f)
+        f.setOnClickListener { onClick() }
+        return f
+    }
+
+    /** Lâmpada em traço simples, desenhada na hora (genérica, sem marca). */
+    fun bulb(color: Int = ink): View = object : View(activity) {
+        override fun onDraw(c: android.graphics.Canvas) {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = width * 0.07f
+            p.strokeCap = android.graphics.Paint.Cap.ROUND
+            p.color = color
+            val w = width.toFloat()
+            val cx = w / 2f
+            c.drawCircle(cx, w * 0.38f, w * 0.27f, p)
+            c.drawLine(cx - w * 0.14f, w * 0.78f, cx + w * 0.14f, w * 0.78f, p)
+            c.drawLine(cx - w * 0.10f, w * 0.90f, cx + w * 0.10f, w * 0.90f, p)
+            c.drawLine(cx - w * 0.12f, w * 0.64f, cx - w * 0.12f, w * 0.78f, p)
+            c.drawLine(cx + w * 0.12f, w * 0.64f, cx + w * 0.12f, w * 0.78f, p)
+        }
+    }
+
     fun chip(label: String, selected: Boolean, onTap: (Chip) -> Unit): Chip = Chip(this, label, selected, onTap)
 
     fun input(hint: String, initial: String = "", multiline: Boolean = false, onChange: (String) -> Unit = {}): EditText {

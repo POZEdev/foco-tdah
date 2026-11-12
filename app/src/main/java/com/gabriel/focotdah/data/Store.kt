@@ -44,11 +44,11 @@ class Store(context: Context) {
         get() = sp.getInt("iconMode", 1)
         set(v) { sp.edit().putInt("iconMode", v).apply() }
 
-    fun isCollapsed(g: Group): Boolean = sp.getStringSet("collapsed", emptySet())?.contains(g.name) == true
+    fun isCollapsed(key: String): Boolean = sp.getStringSet("collapsed", emptySet())?.contains(key) == true
 
-    fun setCollapsed(g: Group, collapsed: Boolean) {
+    fun setCollapsed(key: String, collapsed: Boolean) {
         val s = HashSet(sp.getStringSet("collapsed", emptySet()) ?: emptySet())
-        if (collapsed) s.add(g.name) else s.remove(g.name)
+        if (collapsed) s.add(key) else s.remove(key)
         sp.edit().putStringSet("collapsed", s).apply()
     }
 
@@ -66,10 +66,48 @@ class Store(context: Context) {
         sp.edit().putString("limits", o.toString()).apply()
     }
 
+    /** Grupo de cada app, como chave: nome do grupo de fábrica ou "c:" mais o id de um grupo do usuário. */
+    fun groupKeys(): Map<String, String> {
+        val out = HashMap<String, String>()
+        try {
+            val o = JSONObject(sp.getString("groups", "{}"))
+            val it = o.keys()
+            while (it.hasNext()) { val k = it.next(); out[k] = o.getString(k) }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun setGroupKey(pkg: String, key: String) {
+        val o = try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() }
+        o.put(pkg, key)
+        sp.edit().putString("groups", o.toString()).apply()
+    }
+
+    fun customGroups(): List<CustomGroup> {
+        val out = ArrayList<CustomGroup>()
+        try {
+            val arr = JSONArray(sp.getString("customGroups", "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                try {
+                    out.add(CustomGroup(o.getString("i"), o.getString("n"), Group.valueOf(o.getString("b"))))
+                } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun saveCustomGroups(list: List<CustomGroup>) {
+        val arr = JSONArray()
+        for (g in list) arr.put(JSONObject().put("i", g.id).put("n", g.name).put("b", g.base.name))
+        sp.edit().putString("customGroups", arr.toString()).apply()
+    }
+
     /** Texto com os grupos e limites escolhidos, para virar padrão no código. */
     fun exportPrefs(): String {
         val out = JSONObject()
         out.put("groups", try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() })
+        out.put("customGroups", try { JSONArray(sp.getString("customGroups", "[]")) } catch (e: Exception) { JSONArray() })
         out.put("limits", try { JSONObject(sp.getString("limits", "{}")) } catch (e: Exception) { JSONObject() })
         return out.toString(2)
     }

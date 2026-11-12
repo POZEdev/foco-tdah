@@ -39,5 +39,4 @@ class Groups(private val store: Store) {
 
     /** Para onde vão os apps de um grupo excluído. */
     private fun fallback(): GroupInfo? = find(Group.OTHER.name) ?: list.firstOrNull()
-    }
 }

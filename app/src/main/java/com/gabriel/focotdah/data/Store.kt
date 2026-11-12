@@ -68,10 +68,29 @@ class Store(context: Context) {
     }
 
     /** Grupo de cada app, como chave: nome do grupo de fábrica ou "c:" mais o id de um grupo do usuário. */
+    // a organização padrão (Preset) vale até haver uma escolha salva no aparelho
+    private fun groupsRaw(): String = sp.getString("groups", null) ?: Preset.GROUPS
+    private fun customRaw(): String = sp.getString("customGroups", null) ?: Preset.CUSTOM
+
+    /** Volta os grupos para a organização padrão (Preset). Limites e nomes ficam como estão. */
+    fun restorePreset() {
+        sp.edit().putString("groups", Preset.GROUPS).putString("customGroups", Preset.CUSTOM)
+            .putStringSet("gDeleted", emptySet()).apply()
+    }
+
+    /** Grupos de fábrica que você excluiu (os apps deles vão para outro grupo). */
+    fun deletedGroups(): Set<String> = sp.getStringSet("gDeleted", emptySet()) ?: emptySet()
+
+    fun setGroupDeleted(key: String, deleted: Boolean) {
+        val s = HashSet(deletedGroups())
+        if (deleted) s.add(key) else s.remove(key)
+        sp.edit().putStringSet("gDeleted", s).apply()
+    }
+
     fun groupKeys(): Map<String, String> {
         val out = HashMap<String, String>()
         try {
-            val o = JSONObject(sp.getString("groups", "{}"))
+            val o = JSONObject(groupsRaw())
             val it = o.keys()
             while (it.hasNext()) { val k = it.next(); out[k] = o.getString(k) }
         } catch (e: Exception) { }
@@ -79,7 +98,7 @@ class Store(context: Context) {
     }
 
     fun setGroupKey(pkg: String, key: String) {
-        val o = try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() }
+        val o = try { JSONObject(groupsRaw()) } catch (e: Exception) { JSONObject() }
         o.put(pkg, key)
         sp.edit().putString("groups", o.toString()).apply()
     }
@@ -87,7 +106,7 @@ class Store(context: Context) {
     fun customGroups(): List<CustomGroup> {
         val out = ArrayList<CustomGroup>()
         try {
-            val arr = JSONArray(sp.getString("customGroups", "[]"))
+            val arr = JSONArray(customRaw())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 try {
@@ -107,8 +126,8 @@ class Store(context: Context) {
     /** Texto com os grupos e limites escolhidos, para virar padrão no código. */
     fun exportPrefs(): String {
         val out = JSONObject()
-        out.put("groups", try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() })
-        out.put("customGroups", try { JSONArray(sp.getString("customGroups", "[]")) } catch (e: Exception) { JSONArray() })
+        out.put("groups", try { JSONObject(groupsRaw()) } catch (e: Exception) { JSONObject() })
+        out.put("customGroups", try { JSONArray(customRaw()) } catch (e: Exception) { JSONArray() })
         out.put("limits", try { JSONObject(sp.getString("limits", "{}")) } catch (e: Exception) { JSONObject() })
         out.put("groupNames", obj("gNames"))
         out.put("groupRules", obj("gBases"))
@@ -295,13 +314,13 @@ class Store(context: Context) {
     /** Grupos que o usuário trocou à mão (pacote -> grupo). */
     fun groupOverride(pkg: String): Group? {
         return try {
-            val o = JSONObject(sp.getString("groups", "{}"))
+            val o = JSONObject(groupsRaw())
             if (o.has(pkg)) Group.valueOf(o.getString(pkg)) else null
         } catch (e: Exception) { null }
     }
 
     fun setGroup(pkg: String, g: Group) {
-        val o = try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() }
+        val o = try { JSONObject(groupsRaw()) } catch (e: Exception) { JSONObject() }
         o.put(pkg, g.name)
         sp.edit().putString("groups", o.toString()).apply()
     }

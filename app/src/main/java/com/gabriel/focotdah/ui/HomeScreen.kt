@@ -19,11 +19,19 @@ class HomeScreen(host: Host) : Screen(host) {
     private val today = Today(store)
 
     override fun build(animate: Boolean): View {
-        // Tela fixa, como um menu: sem rolagem.
+        // Em pé a tela é fixa, como um menu: se não couber, some o que é secundário.
+        // Deitado, a tela rola.
+        val scroll = ScrollView(host.activity)
+        scroll.isFillViewport = true
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
         val col = ui.column()
-        col.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(24))
-        val dm = host.activity.resources.displayMetrics
-        val compact = dm.heightPixels / dm.density < 720f
+        col.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(24))
+        scroll.addView(col, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val moreItems = ArrayList<List<View>>()
+        var moreCard: View? = null
+        var laterCard: View? = null
 
         val todos = store.todos()
         val queue = today.queue()
@@ -54,6 +62,7 @@ class HomeScreen(host: Host) : Screen(host) {
                 next.addView(ui.text(Stats.formatMinutes(t.minutes), 12f, ui.faint), ui.lp(top = 2))
             }
             col.addView(next, ui.lp(top = 12))
+            laterCard = next
         }
 
         // mais tarde: guardado para depois do trabalho ou esperando outra tarefa
@@ -67,15 +76,20 @@ class HomeScreen(host: Host) : Screen(host) {
         if (soon.isNotEmpty()) {
             val more = ui.card(padDp = 16)
             more.addView(ui.text("Mais tarde", 13f, ui.dim))
-            for (p in soon.take(if (compact) 2 else 3)) {
-                more.addView(ui.text(p.first.title, 14f, ui.dim), ui.lp(top = 8))
-                more.addView(ui.text(p.second + " · " + Stats.formatMinutes(p.first.minutes), 11f, ui.faint), ui.lp(top = 2))
+            for (p in soon.take(3)) {
+                val a = ui.text(p.first.title, 14f, ui.dim)
+                val b = ui.text(p.second + " · " + Stats.formatMinutes(p.first.minutes), 11f, ui.faint)
+                more.addView(a, ui.lp(top = 8))
+                more.addView(b, ui.lp(top = 2))
+                moreItems.add(listOf(a, b))
             }
             col.addView(more, ui.lp(top = 12))
+            moreCard = more
         }
 
         // mês
-        col.addView(monthCard(todos), ui.lp(top = 12))
+        val month = monthCard(todos)
+        col.addView(month, ui.lp(top = 12))
 
         col.addView(ui.spacer())
 
@@ -83,12 +97,30 @@ class HomeScreen(host: Host) : Screen(host) {
         val dock = ui.row()
         dock.addView(ui.pill("Ideia") { Dialogs.idea(host) }, ui.lp(weight = 1f, end = 8))
         dock.addView(ui.pill("Claude", accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
-        dock.addView(ui.pill("Apps") { host.open("apps") }, ui.lp(weight = 1f, end = 8))
+        dock.addView(ui.pill("Apps") { host.open("wheel") }, ui.lp(weight = 1f, end = 8))
         dock.addView(ui.pill("Mais") { host.open("more") }, ui.lp(weight = 1f))
         col.addView(dock, ui.lp(top = 20))
 
         if (animate) ui.appear(col)
-        return col
+
+        if (!ui.landscape()) {
+            // do menos importante para o mais importante
+            val drops = ArrayList<View>()
+            for (i in moreItems.indices.reversed()) if (i > 0) drops.addAll(moreItems[i])
+            drops.add(month)
+            moreCard?.let { drops.add(it) }
+            laterCard?.let { drops.add(it) }
+            scroll.post {
+                val w = View.MeasureSpec.makeMeasureSpec(scroll.width, View.MeasureSpec.EXACTLY)
+                val u = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                for (v in drops) {
+                    col.measure(w, u)
+                    if (col.measuredHeight <= scroll.height) break
+                    v.visibility = View.GONE
+                }
+            }
+        }
+        return scroll
     }
 
     private fun greeting(): String {

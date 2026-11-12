@@ -9,12 +9,15 @@ data class CustomGroup(val id: String, val name: String, val base: Group)
 /** Um grupo para exibição: os de fábrica e os do usuário, com a regra que vale para ele. */
 data class GroupInfo(val key: String, val label: String, val base: Group, val custom: Boolean)
 
-/** Une os grupos de fábrica aos do usuário e diz em qual grupo cada app está. */
+/**
+ * Une os grupos de fábrica aos do usuário e diz em qual grupo cada app está.
+ * Os de fábrica também podem ser renomeados e ter a regra trocada pelo usuário.
+ */
 class Groups(private val store: Store) {
     private val customs: List<CustomGroup> by lazy { store.customGroups() }
     private val overrides: Map<String, String> by lazy { store.groupKeys() }
     private val list: List<GroupInfo> by lazy {
-        Group.values().map { GroupInfo(it.name, it.label, it, false) } +
+        Group.values().map { GroupInfo(it.name, store.groupName(it.name) ?: it.label, store.groupBase(it.name) ?: it, false) } +
             customs.map { GroupInfo("c:" + it.id, it.name, it.base, true) }
     }
 
@@ -29,6 +32,6 @@ class Groups(private val store: Store) {
             if (f != null) return f
         }
         val g = Rules.classify(pkg)
-        return GroupInfo(g.name, g.label, g, false)
+        return find(g.name) ?: GroupInfo(g.name, g.label, g, false)
     }
 }

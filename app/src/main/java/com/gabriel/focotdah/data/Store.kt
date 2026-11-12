@@ -34,6 +34,15 @@ class Store(context: Context) {
         get() = sp.getBoolean("purposeAll", true)
         set(v) { sp.edit().putBoolean("purposeAll", v).apply() }
 
+    /** App aberto pelo Foco que ainda está em uso: nome e quando começou. */
+    var sessionApp: String?
+        get() = sp.getString("sessionApp", null)
+        set(v) { sp.edit().putString("sessionApp", v).apply() }
+
+    var sessionStart: Long
+        get() = sp.getLong("sessionStart", 0L)
+        set(v) { sp.edit().putLong("sessionStart", v).apply() }
+
     /** Pausa do bebê vale até este instante (ms). 0 = sem pausa. */
     var babyUntil: Long
         get() = sp.getLong("babyUntil", 0L)

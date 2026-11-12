@@ -32,7 +32,11 @@ class WheelScreen(host: Host) : Screen(host) {
         val present = groups.all().filter { gi -> visible.any { groups.of(it.pkg).key == gi.key } }
         val order = groups.all().map { it.key }
         val land = ui.landscape()
-        if (selectedKey != null && present.none { it.key == selectedKey }) selectedKey = null
+        // sem "Todos" em pé: abre no último grupo usado (ou no primeiro)
+        if (selectedKey == null) selectedKey = store.wheelGroup
+        if (selectedKey == null || present.none { it.key == selectedKey }) {
+            selectedKey = if (land) null else present.firstOrNull()?.key
+        }
 
         val root = if (land) ui.row() else ui.column()
         root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(6))
@@ -94,15 +98,19 @@ class WheelScreen(host: Host) : Screen(host) {
             wp.leftMargin = ui.dp(12)
             root.addView(wheel, wp)
         } else {
-            val hs = HorizontalScrollView(host.activity)
-            hs.isHorizontalScrollBarEnabled = false
-            hs.tag = "noswipe"
-            hs.addView(chipRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            root.addView(hs, ui.lp(top = 12))
+            // roda pequena dos grupos em cima; a roda grande dos apps embaixo
+            val dial = GroupDial(host.activity, ui)
+            val startIdx = present.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+            dial.setLabels(present.map { it.label }, startIdx) { i ->
+                selectedKey = present[i].key
+                store.wheelGroup = present[i].key
+                load(false)
+            }
+            root.addView(dial, ui.lp(top = 6))
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(8)
             root.addView(wheel, wp)
-            root.addView(ui.text("Gire a roda · segure o centro para ajustar o app", 12f, ui.faint), ui.lp(top = 4))
+            root.addView(ui.text("Arraste os grupos em cima · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
         }
         load(true)
 

@@ -5,7 +5,7 @@ import com.gabriel.focotdah.data.GroupInfo
 import com.gabriel.focotdah.data.Groups
 import com.gabriel.focotdah.domain.Group
 
-/** Criar, renomear, mudar a regra e excluir grupos. Os de fábrica podem ser renomeados e ter a regra trocada. */
+/** Criar, renomear, mudar a regra e excluir grupos. Todos os grupos têm as mesmas opções. */
 object GroupDialogs {
     private val RULES: List<Pair<Group, String>> = listOf(
         Pair(Group.OPEN, "Livre: abre direto, sem trava"),
@@ -41,10 +41,10 @@ object GroupDialogs {
         }
     }
 
-    /** Menu de um grupo: renomear, mudar a regra ou excluir (os de fábrica: restaurar o padrão). */
+    /** Menu de um grupo: renomear, mudar a regra ou excluir. Igual para todos os grupos. */
     fun manage(host: Host, info: GroupInfo, onDone: () -> Unit) {
         if (!info.custom) {
-            host.ui.listDialog(info.label, listOf("Renomear", "Mudar a regra", "Restaurar nome e regra originais")) { i ->
+            host.ui.listDialog(info.label, listOf("Renomear", "Mudar a regra", "Excluir grupo")) { i ->
                 when (i) {
                     0 -> rename(host, info.label, { name -> host.store.setGroupName(info.key, name) }, onDone)
                     1 -> host.ui.listDialog("Regra de " + info.label, RULES.map { it.second }) { r ->
@@ -52,9 +52,14 @@ object GroupDialogs {
                         onDone()
                     }
                     else -> {
-                        host.store.setGroupName(info.key, null)
-                        host.store.setGroupBase(info.key, null)
-                        onDone()
+                        if (Groups(host.store).all().size <= 1) {
+                            host.toast("Precisa ficar pelo menos um grupo.")
+                        } else {
+                            host.ui.confirmDialog("Excluir " + info.label + "?", "Os apps dele vão para Outros. Dá para trazer o grupo de volta em Gerenciar grupos.", "Excluir") {
+                                host.store.setGroupDeleted(info.key, true)
+                                onDone()
+                            }
+                        }
                     }
                 }
             }
@@ -79,9 +84,17 @@ object GroupDialogs {
     /** Lista todos os grupos (seus e de fábrica), com a opção de criar um novo. */
     fun manageAll(host: Host, onDone: () -> Unit) {
         val groups = Groups(host.store).all()
-        val labels = groups.map { it.label } + "＋ Novo grupo"
+        val gone = host.store.deletedGroups().mapNotNull { k -> Group.values().firstOrNull { it.name == k } }
+        val labels = groups.map { it.label } + "＋ Novo grupo" + (if (gone.isEmpty()) emptyList() else listOf("↺ Trazer de volta um grupo excluído"))
         host.ui.listDialog("Grupos", labels) { i ->
-            if (i < groups.size) manage(host, groups[i], onDone) else create(host) { onDone() }
+            when {
+                i < groups.size -> manage(host, groups[i], onDone)
+                i == groups.size -> create(host) { onDone() }
+                else -> host.ui.listDialog("Trazer de volta", gone.map { host.store.groupName(it.name) ?: it.label }) { j ->
+                    host.store.setGroupDeleted(gone[j].name, false)
+                    onDone()
+                }
+            }
         }
     }
 

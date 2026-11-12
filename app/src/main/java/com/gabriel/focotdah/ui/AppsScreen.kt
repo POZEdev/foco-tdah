@@ -1,8 +1,11 @@
 package com.gabriel.focotdah.ui
 
+import android.content.ClipData
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.view.DragEvent
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -12,7 +15,6 @@ import com.gabriel.focotdah.data.GroupInfo
 import com.gabriel.focotdah.data.Groups
 import com.gabriel.focotdah.device.AppInfo
 import com.gabriel.focotdah.device.Device
-import com.gabriel.focotdah.domain.Group
 import com.gabriel.focotdah.domain.Rules
 
 /** Lista de apps por grupo, com a regra de cada grupo (liberado, aviso ou propósito). */
@@ -26,7 +28,7 @@ class AppsScreen(host: Host) : Screen(host) {
         root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
 
         val head = ui.row()
-        head.addView(ui.pill("‹ Hoje", small = true) { host.back() }, ui.lpWrap())
+        head.addView(ui.pill("‹ Voltar", small = true) { host.back() }, ui.lpWrap())
         head.addView(ui.text("  Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
         root.addView(head, ui.lp())
         if (!ui.landscape()) root.addView(ui.text(today.modeLine(), 13f, ui.dim), ui.lp(top = 8))
@@ -61,14 +63,59 @@ class AppsScreen(host: Host) : Screen(host) {
         p.topMargin = ui.dp(10)
         root.addView(sv, p)
         listHolder = list
+        appsCache = apps
+        scrollHolder = sv
 
         fill(list, apps)
-        root.addView(ui.text("Toque longo em um app: grupo ou limite. Em um grupo seu: renomear ou excluir.", 12f, ui.faint), ui.lp(top = 8))
+        root.addView(ui.text("Segure um app e arraste para outro grupo; solte sem mover para ajustar o limite.", 12f, ui.faint), ui.lp(top = 8))
         if (animate) ui.appear(list)
         return root
     }
 
     private var listHolder: LinearLayout? = null
+    private var appsCache: List<AppInfo> = emptyList()
+    private var scrollHolder: ScrollView? = null
+
+    // arrastar um app para outro grupo
+    private var dragApp: AppInfo? = null
+    private var dragFrom: String? = null
+    private var dragging = false
+    private var dragRawY = 0f
+    private val dragHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val autoScroll = object : Runnable {
+        override fun run() {
+            if (!dragging) return
+            val sv = scrollHolder ?: return
+            val loc = IntArray(2)
+            sv.getLocationOnScreen(loc)
+            val y = dragRawY - loc[1]
+            val edge = ui.dp(90).toFloat()
+            if (y < edge) sv.scrollBy(0, -ui.dp(14))
+            else if (y > sv.height - edge) sv.scrollBy(0, ui.dp(14))
+            dragHandler.postDelayed(this, 16)
+        }
+    }
+
+    private fun startDrag(a: AppInfo, from: GroupInfo, row: View) {
+        dragApp = a
+        dragFrom = from.key
+        dragging = true
+        row.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        dragHandler.post(autoScroll)
+        row.startDragAndDrop(ClipData.newPlainText("app", a.pkg), View.DragShadowBuilder(row), null, 0)
+    }
+
+    private fun dropOn(gi: GroupInfo) {
+        val a = dragApp ?: return
+        if (gi.key == dragFrom) {
+            AppMenus.open(host, a) { host.reload() }
+        } else {
+            store.setGroupKey(a.pkg, gi.key)
+            host.toast(a.label + " → " + gi.label)
+            val l = listHolder
+            if (l != null) fill(l, appsCache)
+        }
+    }
 
     private fun refill(root: View, apps: List<AppInfo>) {
         val l = listHolder ?: return
@@ -105,7 +152,10 @@ class AppsScreen(host: Host) : Screen(host) {
         val tag = (if (showGroup) gi.label else "") + (if (limitTag(a.pkg).isNotEmpty()) (if (showGroup) " · " else "") + limitTag(a.pkg) else "")
         if (tag.isNotEmpty()) row.addView(ui.text(tag, 11f, ui.faint), ui.lpWrap())
         row.setOnClickListener { AppOpener.open(host, a, gi.base) }
-        row.setOnLongClickListener { appMenu(a); true }
+        row.setOnLongClickListener {
+            if (store.grouped) startDrag(a, gi, row) else AppMenus.open(host, a) { host.reload() }
+            true
+        }
         return row
     }
 
@@ -155,6 +205,22 @@ class AppsScreen(host: Host) : Screen(host) {
                 true
             }
             c.addView(head, ui.lp())
+            c.setOnDragListener { v, ev ->
+                when (ev.action) {
+                    DragEvent.ACTION_DRAG_STARTED -> true
+                    DragEvent.ACTION_DRAG_ENTERED -> { v.alpha = 0.6f; true }
+                    DragEvent.ACTION_DRAG_LOCATION -> {
+                        val loc = IntArray(2)
+                        v.getLocationOnScreen(loc)
+                        dragRawY = loc[1] + ev.y
+                        true
+                    }
+                    DragEvent.ACTION_DRAG_EXITED -> { v.alpha = 1f; true }
+                    DragEvent.ACTION_DROP -> { v.alpha = 1f; dropOn(gi); true }
+                    DragEvent.ACTION_DRAG_ENDED -> { v.alpha = 1f; dragging = false; true }
+                    else -> true
+                }
+            }
             if (!collapsed) {
                 val g = gi.base
                 val hint = if (items.isEmpty()) "vazio: mova apps para cá com toque longo no app"
@@ -164,39 +230,6 @@ class AppsScreen(host: Host) : Screen(host) {
                 for (a in items) c.addView(appRow(a, gi, hidden, counts, false), ui.lp())
             }
             list.addView(c, ui.lp(top = 10))
-        }
-    }
-
-    private fun appMenu(a: AppInfo) {
-        ui.listDialog(a.label, listOf("Mudar grupo", "Limite de tempo")) { i ->
-            if (i == 0) changeGroup(a) else changeLimit(a)
-        }
-    }
-
-    private fun changeLimit(a: AppInfo) {
-        val values: List<Int?> = listOf(null, 0, 5, 10, 15, 20, 30, 45, 60)
-        val labels = listOf("Padrão do grupo", "Livre: abre direto, sem limite") + values.drop(2).map { "$it min" }
-        val now = store.limit(a.pkg)
-        val cur = if (now == null) "padrão do grupo" else if (now == 0) "livre" else "$now min"
-        ui.listDialog("Limite de " + a.label + " (agora: " + cur + ")", labels) { i ->
-            store.setLimit(a.pkg, values[i])
-            host.reload()
-        }
-    }
-
-    private fun changeGroup(a: AppInfo) {
-        val all = Groups(store).all()
-        val labels = all.map { it.label + " · " + (if (it.custom) "seu grupo" else it.base.hint) } + "＋ Novo grupo"
-        ui.listDialog("Grupo de " + a.label, labels) { i ->
-            if (i < all.size) {
-                store.setGroupKey(a.pkg, all[i].key)
-                host.reload()
-            } else {
-                GroupDialogs.create(host) { key ->
-                    store.setGroupKey(a.pkg, key)
-                    host.reload()
-                }
-            }
         }
     }
 }

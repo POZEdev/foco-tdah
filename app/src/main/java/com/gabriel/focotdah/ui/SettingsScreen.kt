@@ -106,6 +106,27 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 12))
         root.addView(home, ui.lp(top = 12))
 
+        // distrações fora do Foco
+        val dist = ui.card(padDp = 20)
+        dist.addView(ui.text("Apps abertos fora do Foco", 13f, ui.dim))
+        dist.addView(ui.text("O Foco não bloqueia apps abertos por fora (isso exigiria permissões que atrapalham os bancos). Use os timers do Android: eles travam o app depois do limite.", 14f, ui.ink), ui.lp(top = 8))
+        dist.addView(ui.pill("Bem-estar digital (timers)", accent = true, small = true) {
+            val d = com.gabriel.focotdah.device.Device
+            val ctx = host.activity
+            if (!d.launch(ctx, "com.samsung.android.forest") && !d.launch(ctx, "com.google.android.apps.wellbeing")) {
+                d.openSettings(ctx, "android.settings.ALL_APPS_NOTIFICATION_SETTINGS")
+            }
+        }, ui.lp(top = 12))
+        dist.addView(ui.pill("Silenciar notificações de um app", small = true) {
+            val g = com.gabriel.focotdah.data.Groups(store)
+            val apps = com.gabriel.focotdah.device.Device.listApps(host.activity)
+                .filter { g.of(it.pkg).base in listOf(com.gabriel.focotdah.domain.Group.VIDEO, com.gabriel.focotdah.domain.Group.SHOP, com.gabriel.focotdah.domain.Group.OTHER) }
+            ui.listDialog("Qual app?", apps.map { it.label }) { idx ->
+                com.gabriel.focotdah.device.Device.openSettings(host.activity, android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS, apps[idx].pkg)
+            }
+        }, ui.lp(top = 10))
+        root.addView(dist, ui.lp(top = 12))
+
         // tarefas
         val tasks = ui.card(padDp = 20)
         tasks.addView(ui.text("Tarefas iniciais", 13f, ui.dim))
@@ -117,7 +138,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 4.8", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 4.9", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

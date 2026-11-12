@@ -106,6 +106,28 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 12))
         root.addView(home, ui.lp(top = 12))
 
+        // central de avisos
+        val nc = ui.card(padDp = 20)
+        nc.addView(ui.text("Central de avisos", 13f, ui.dim))
+        val ncOn = com.gabriel.focotdah.device.Notif.accessOn(host.activity)
+        nc.addView(ui.text(if (ncOn) "Ligada: os avisos dos grupos escolhidos ficam guardados em Mais › Avisos, sem interromper. Ligações, alarmes e bancos sempre passam." else "Desligada. Com o acesso às notificações, o Foco guarda os avisos que distraem para você ver quando decidir. Nada sai do aparelho.", 14f, ui.ink), ui.lp(top = 8))
+        if (!ncOn) {
+            nc.addView(ui.pill("Permitir acesso às notificações", accent = true, small = true) {
+                com.gabriel.focotdah.device.Notif.openAccess(host.activity)
+            }, ui.lp(top = 12))
+        }
+        nc.addView(ui.pill("Quais grupos guardar", small = true) {
+            val gs = com.gabriel.focotdah.data.Groups(store).all().filter { !com.gabriel.focotdah.domain.Rules.isFree(it.base) }
+            val labels = gs.map { it.label + (if (com.gabriel.focotdah.domain.NotifPolicy.holds(it.base, store.notifHold(it.key))) " — guarda" else " — passa") }
+            ui.listDialog("Toque para trocar", labels) { idx ->
+                val g = gs[idx]
+                val now = !com.gabriel.focotdah.domain.NotifPolicy.holds(g.base, store.notifHold(g.key))
+                store.setNotifHold(g.key, now)
+                host.toast(g.label + ": " + (if (now) "guarda" else "passa"))
+            }
+        }, ui.lp(top = 10))
+        root.addView(nc, ui.lp(top = 12))
+
         // botão do Claude
         val cl = ui.card(padDp = 20)
         cl.addView(ui.text("Botão do Claude", 13f, ui.dim))
@@ -160,7 +182,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 4.9.1", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 5.0", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

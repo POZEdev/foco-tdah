@@ -34,6 +34,46 @@ class Store(context: Context) {
         get() = sp.getBoolean("purposeAll", true)
         set(v) { sp.edit().putBoolean("purposeAll", v).apply() }
 
+    /** Lista de apps agrupada (true) ou em ordem alfabética (false). */
+    var grouped: Boolean
+        get() = sp.getBoolean("grouped", true)
+        set(v) { sp.edit().putBoolean("grouped", v).apply() }
+
+    /** Ícones: 0 = coloridos, 1 = preto e branco, 2 = sem ícones. */
+    var iconMode: Int
+        get() = sp.getInt("iconMode", 1)
+        set(v) { sp.edit().putInt("iconMode", v).apply() }
+
+    fun isCollapsed(g: Group): Boolean = sp.getStringSet("collapsed", emptySet())?.contains(g.name) == true
+
+    fun setCollapsed(g: Group, collapsed: Boolean) {
+        val s = HashSet(sp.getStringSet("collapsed", emptySet()) ?: emptySet())
+        if (collapsed) s.add(g.name) else s.remove(g.name)
+        sp.edit().putStringSet("collapsed", s).apply()
+    }
+
+    /** Limite escolhido por app: null = padrão do grupo, 0 = livre, maior que 0 = minutos. */
+    fun limit(pkg: String): Int? {
+        return try {
+            val o = JSONObject(sp.getString("limits", "{}"))
+            if (o.has(pkg)) o.getInt(pkg) else null
+        } catch (e: Exception) { null }
+    }
+
+    fun setLimit(pkg: String, minutes: Int?) {
+        val o = try { JSONObject(sp.getString("limits", "{}")) } catch (e: Exception) { JSONObject() }
+        if (minutes == null) o.remove(pkg) else o.put(pkg, minutes)
+        sp.edit().putString("limits", o.toString()).apply()
+    }
+
+    /** Texto com os grupos e limites escolhidos, para virar padrão no código. */
+    fun exportPrefs(): String {
+        val out = JSONObject()
+        out.put("groups", try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() })
+        out.put("limits", try { JSONObject(sp.getString("limits", "{}")) } catch (e: Exception) { JSONObject() })
+        return out.toString(2)
+    }
+
     /** App aberto pelo Foco que ainda está em uso: nome e quando começou. */
     var sessionApp: String?
         get() = sp.getString("sessionApp", null)

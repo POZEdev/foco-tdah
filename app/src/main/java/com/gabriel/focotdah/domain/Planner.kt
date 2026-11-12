@@ -79,6 +79,16 @@ object Planner {
             )
     }
 
+    /** Atividades guardadas para depois do trabalho: só entram na fila fora do horário de trabalho. */
+    fun afterWork(
+        all: List<Todo>,
+        now: LocalDateTime,
+        st: DayState,
+        nowMs: Long,
+        workTime: Boolean
+    ): List<Todo> =
+        if (!workTime) emptyList() else queue(all, now, st, nowMs, false).filter { it.offWork }
+
     fun locked(
         all: List<Todo>,
         now: LocalDateTime,

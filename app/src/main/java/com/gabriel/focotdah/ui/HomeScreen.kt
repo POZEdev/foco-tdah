@@ -59,6 +59,24 @@ class HomeScreen(host: Host) : Screen(host) {
             col.addView(next, ui.lp(top = 12))
         }
 
+        // mais tarde: guardado para depois do trabalho ou esperando outra tarefa
+        val st = today.state()
+        val evening = Planner.afterWork(todos, today.now(), st, today.ms(), today.work())
+        val waiting = Planner.locked(todos, today.now(), st, today.ms(), today.work())
+        val soon = evening.map { Pair(it, "depois do trabalho") } +
+            waiting.filter { w -> evening.none { it.id == w.id } }.map { w ->
+                Pair(w, "depois de: " + (todos.firstOrNull { it.id == w.afterId }?.title ?: "outra tarefa"))
+            }
+        if (soon.isNotEmpty()) {
+            val more = ui.card(padDp = 16)
+            more.addView(ui.text("Mais tarde", 13f, ui.dim))
+            for (p in soon.take(3)) {
+                more.addView(ui.text(p.first.title, 14f, ui.dim), ui.lp(top = 8))
+                more.addView(ui.text(p.second + " · " + Stats.formatMinutes(p.first.minutes), 11f, ui.faint), ui.lp(top = 2))
+            }
+            col.addView(more, ui.lp(top = 12))
+        }
+
         // mês
         col.addView(monthCard(todos), ui.lp(top = 12))
 

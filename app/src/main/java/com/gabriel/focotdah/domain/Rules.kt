@@ -6,6 +6,7 @@ import java.time.LocalDateTime
 /** Grupos de apps. Cada grupo tem uma regra de entrada e de visibilidade. */
 enum class Group(val label: String, val hint: String) {
     BANK("Bancos", "sempre liberados"),
+    NAV("Navegação", "localização e transporte; sem trava, sem limite"),
     COMM("Comunicação", "aviso depois de alguns minutos"),
     WORK("Trabalho", "escondido fora do horário de trabalho"),
     TOOLS("Ferramentas", "sempre liberadas"),
@@ -49,14 +50,14 @@ object Rules {
     }
 
     fun entry(group: Group): Entry = when (group) {
-        Group.BANK, Group.TOOLS, Group.MUSIC, Group.WORK -> Entry.DIRECT
+        Group.BANK, Group.NAV, Group.TOOLS, Group.MUSIC, Group.WORK -> Entry.DIRECT
         Group.COMM -> Entry.DIRECT_WITH_LIMIT
         Group.SHOP, Group.VIDEO, Group.OTHER -> Entry.PURPOSE
     }
 
     /** Pergunta o propósito? Bancos nunca; distrações sempre; os demais quando a trava geral está ligada. */
     fun needsPurpose(group: Group, purposeAll: Boolean): Boolean =
-        group != Group.BANK && (purposeAll || group in FRICTION_GROUPS)
+        group != Group.BANK && group != Group.NAV && (purposeAll || group in FRICTION_GROUPS)
 
     fun entryFor(group: Group, purposeAll: Boolean): Entry =
         if (needsPurpose(group, purposeAll)) Entry.PURPOSE else entry(group)
@@ -65,7 +66,7 @@ object Rules {
 
     /** Espera antes de abrir: 10 s para o que distrai, 3 s para os demais, nada para bancos. */
     fun purposeDelaySeconds(group: Group): Int = when {
-        group == Group.BANK -> 0
+        group == Group.BANK || group == Group.NAV -> 0
         group in FRICTION_GROUPS -> 10
         else -> 3
     }
@@ -87,6 +88,10 @@ object Rules {
     private val WORK = listOf(
         "com.microsoft.teams", "com.microsoft.office", "com.slack", "com.vw", "com.volkswagen"
     )
+    private val NAV = listOf(
+        "com.waze", "com.google.android.apps.maps", "com.ubercab", "com.app99", "br.com.easytaxi",
+        "com.here.app.maps", "com.sygic", "com.tomtom"
+    )
     private val MUSIC = listOf(
         "com.spotify", "com.google.android.apps.youtube.music", "deezer", "com.sec.android.app.music"
     )
@@ -100,7 +105,7 @@ object Rules {
         "tv.twitch", "com.globo", "com.hbo", "com.wbd.stream"
     )
     private val TOOLS = listOf(
-        "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.deskclock",
+        "com.google.android.calendar", "com.google.android.deskclock",
         "com.google.android.calculator", "com.google.android.apps.photos", "com.google.android.dialer",
         "com.google.android.contacts", "com.google.android.apps.authenticator", "com.google.android.keep",
         "com.google.android.apps.docs", "com.anthropic", "com.azure", "com.samsung.android",
@@ -113,6 +118,7 @@ object Rules {
         fun anyStart(list: List<String>): Boolean = list.any { p.startsWith(it) }
         return when {
             anyStart(DOORS) -> Group.OTHER
+            anyStart(NAV) -> Group.NAV
             anyStart(BANKS) || p.contains("bank") || p.contains("banco") -> Group.BANK
             anyStart(COMM) -> Group.COMM
             anyStart(WORK) -> Group.WORK

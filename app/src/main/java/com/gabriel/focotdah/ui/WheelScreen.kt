@@ -35,12 +35,17 @@ class WheelScreen(host: Host) : Screen(host) {
         if (selectedKey != null && present.none { it.key == selectedKey }) selectedKey = null
 
         val root = if (land) ui.row() else ui.column()
-        root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
+        root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(6))
         val side = if (land) ui.column() else root
 
         val title = ui.row()
-        title.addView(ui.text("Roda", 22f, ui.ink, true), ui.lp(weight = 1f))
-        if (!land) title.addView(ui.text(today.modeLine(), 13f, ui.dim), ui.lpWrap())
+        title.addView(ui.text("Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
+        if (!land) {
+            title.addView(ui.pill("Lista", small = true) { host.open("apps") }, ui.lpWrap())
+            val aj = ui.lpWrap()
+            aj.leftMargin = ui.dp(8)
+            title.addView(ui.pill("Ajustes", small = true) { host.open("settings") }, aj)
+        }
         side.addView(title, ui.lp())
 
         val wheel = WheelView(host.activity, ui, store.iconMode != 0)
@@ -77,7 +82,6 @@ class WheelScreen(host: Host) : Screen(host) {
         chips()
 
         if (land) {
-            side.addView(ui.pill("‹ Hoje", small = true) { host.back() }, ui.lp(top = 8))
             side.addView(ui.pill("Lista de apps", small = true) { host.open("apps") }, ui.lp(top = 8))
             side.addView(ui.pill("Ajustes", small = true) { host.open("settings") }, ui.lp(top = 8))
             val sv = ScrollView(host.activity)
@@ -98,12 +102,7 @@ class WheelScreen(host: Host) : Screen(host) {
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(8)
             root.addView(wheel, wp)
-            root.addView(ui.text("Gire a roda · deslize fora dela para trocar de tela", 12f, ui.faint), ui.lp(top = 4))
-            val dock = ui.row()
-            dock.addView(ui.pill("‹ Hoje") { host.back() }, ui.lp(weight = 1f, end = 8))
-            dock.addView(ui.pill("Lista") { host.open("apps") }, ui.lp(weight = 1f, end = 8))
-            dock.addView(ui.pill("Ajustes") { host.open("settings") }, ui.lp(weight = 1f))
-            root.addView(dock, ui.lp(top = 10))
+            root.addView(ui.text("Gire a roda · segure o centro para ajustar o app", 12f, ui.faint), ui.lp(top = 4))
         }
         load(true)
 

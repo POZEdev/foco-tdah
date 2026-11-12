@@ -26,7 +26,7 @@ class HomeScreen(host: Host) : Screen(host) {
         scroll.isVerticalScrollBarEnabled = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
         val col = ui.column()
-        col.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(24))
+        col.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(8))
         scroll.addView(col, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val moreItems = ArrayList<List<View>>()
@@ -93,20 +93,6 @@ class HomeScreen(host: Host) : Screen(host) {
 
         col.addView(ui.spacer())
 
-        // dock
-        val dock = ui.row()
-        dock.addView(ui.iconButton(ui.bulb()) { Dialogs.idea(host) }, ui.lp(weight = 1f, end = 8))
-        val claudeIcon = Device.appIcon(host.activity, "com.anthropic.claude")
-        if (claudeIcon != null) {
-            val iv = android.widget.ImageView(host.activity)
-            iv.setImageDrawable(claudeIcon)
-            dock.addView(ui.iconButton(iv, bare = true) { Device.openClaude(host.activity, store.claudeLink) }, ui.lp(weight = 1.3f, end = 8))
-        } else {
-            dock.addView(ui.pill("Claude") { Device.openClaude(host.activity, store.claudeLink) }, ui.lp(weight = 1.3f, end = 8))
-        }
-        dock.addView(ui.pill("Apps") { host.open("wheel") }, ui.lp(weight = 1f, end = 8))
-        dock.addView(ui.pill("Mais") { host.open("more") }, ui.lp(weight = 1f))
-        col.addView(dock, ui.lp(top = 20))
 
         if (animate) ui.appear(col)
 

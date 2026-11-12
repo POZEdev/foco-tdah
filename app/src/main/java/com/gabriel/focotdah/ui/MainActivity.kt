@@ -278,6 +278,8 @@ class MainActivity : Activity(), Host {
                 if ((stack.lastOrNull() ?: "home") != target) goTop(target, index >= section)
             }
             if (section != index) p.background = null
+            p.setSingleLine(true)
+            p.setPadding(ui.dp(4), p.paddingTop, ui.dp(4), p.paddingBottom)
             bar.addView(p, ui.lp(weight = 1f))
         }
         tab("Hoje", 0, "home")
@@ -294,7 +296,7 @@ class MainActivity : Activity(), Host {
         }
         tab("Apps", 1, "wheel")
         val n = store.held().size
-        tab(if (n > 0) "Mais · " + n else "Mais", 2, "more")
+        tab(if (n > 0) "Mais " + (if (n > 99) "99+" else n.toString()) else "Mais", 2, "more")
         dock.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 

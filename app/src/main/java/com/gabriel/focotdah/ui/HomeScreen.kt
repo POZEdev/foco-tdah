@@ -129,11 +129,19 @@ class HomeScreen(host: Host) : Screen(host) {
         card.addView(ui.text(t.title, 22f, ui.ink, true), ui.lp(top = 8))
         card.addView(ui.text("Primeiro passo: " + t.firstStep, 15f, ui.accent), ui.lp(top = 10))
         val r = ui.row()
-        r.addView(ui.pill("Começar", accent = true) { start(t) }, ui.lp(weight = 1.2f, end = 8))
-        r.addView(ui.pill("Feito") { finish(t) }, ui.lp(weight = 1f, end = 8))
-        r.addView(ui.pill("Remarcar") { postpone(t) }, ui.lp(weight = 1.1f))
+        r.addView(fit(ui.pill("Começar", accent = true) { start(t) }), ui.lp(weight = 1.25f, end = 8))
+        r.addView(fit(ui.pill("Feito") { finish(t) }), ui.lp(weight = 1f, end = 8))
+        r.addView(fit(ui.pill("Remarcar") { postpone(t) }), ui.lp(weight = 1.35f))
         card.addView(r, ui.lp(top = 16))
         return card
+    }
+
+    /** Mantém o texto do botão em uma linha, reduzindo a fonte se faltar espaço. */
+    private fun fit(t: android.widget.TextView): android.widget.TextView {
+        t.setPadding(ui.dp(8), ui.dp(13), ui.dp(8), ui.dp(13))
+        t.maxLines = 1
+        t.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        return t
     }
 
     private fun monthCard(todos: List<Todo>): View {

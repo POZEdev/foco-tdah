@@ -121,6 +121,11 @@ class Store(context: Context) {
         get() = sp.getLong("sessionStart", 0L)
         set(v) { sp.edit().putLong("sessionStart", v).apply() }
 
+    /** Link da conversa do Claude que o botão do Claude abre (vazio = conversa nova). */
+    var claudeLink: String
+        get() = sp.getString("claudeLink", "") ?: ""
+        set(v) { sp.edit().putString("claudeLink", v).apply() }
+
     /** Data do nascimento da Maria Flor (epoch day). 0 = ainda não nasceu / não informada. */
     var birthDay: Long
         get() = sp.getLong("birthDay", 0L)

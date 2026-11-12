@@ -319,6 +319,15 @@ class Store(context: Context) {
         sp.edit().putString("notifHold", o.toString()).apply()
     }
 
+    /** Apps cujos avisos sempre aparecem na hora, mesmo com o grupo guardando. */
+    fun passApps(): Set<String> = sp.getStringSet("passApps", emptySet()) ?: emptySet()
+
+    fun setAppPass(pkg: String, pass: Boolean) {
+        val s = HashSet(passApps())
+        if (pass) s.add(pkg) else s.remove(pkg)
+        sp.edit().putStringSet("passApps", s).apply()
+    }
+
     /** Avisos guardados, do mais antigo para o mais novo. */
     fun held(): List<Held> {
         val out = ArrayList<Held>()

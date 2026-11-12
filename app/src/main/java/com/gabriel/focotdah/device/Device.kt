@@ -71,6 +71,19 @@ object Device {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
+    /** Cancela o aviso agendado e apaga a notificação, se ela já tiver aparecido. */
+    fun cancelTimeUp(ctx: Context, what: String) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val i = Intent(ctx, TimeUpReceiver::class.java).putExtra("what", what)
+        val pi = PendingIntent.getBroadcast(ctx, what.hashCode(), i, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+        if (pi != null) {
+            am.cancel(pi)
+            pi.cancel()
+        }
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(what.hashCode())
+    }
+
     fun notifyTimeUp(ctx: Context, what: String) {
         ensureChannel(ctx)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

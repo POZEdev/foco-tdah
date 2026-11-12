@@ -110,7 +110,36 @@ class Store(context: Context) {
         out.put("groups", try { JSONObject(sp.getString("groups", "{}")) } catch (e: Exception) { JSONObject() })
         out.put("customGroups", try { JSONArray(sp.getString("customGroups", "[]")) } catch (e: Exception) { JSONArray() })
         out.put("limits", try { JSONObject(sp.getString("limits", "{}")) } catch (e: Exception) { JSONObject() })
+        out.put("groupNames", obj("gNames"))
+        out.put("groupRules", obj("gBases"))
         return out.toString(2)
+    }
+
+    private fun obj(key: String): JSONObject =
+        try { JSONObject(sp.getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+
+    /** Nome escolhido para um grupo de fábrica (null = nome original). */
+    fun groupName(key: String): String? {
+        val o = obj("gNames")
+        return if (o.has(key)) o.getString(key) else null
+    }
+
+    fun setGroupName(key: String, name: String?) {
+        val o = obj("gNames")
+        if (name == null) o.remove(key) else o.put(key, name)
+        sp.edit().putString("gNames", o.toString()).apply()
+    }
+
+    /** Regra escolhida para um grupo de fábrica (null = regra original). */
+    fun groupBase(key: String): Group? {
+        val o = obj("gBases")
+        return try { if (o.has(key)) Group.valueOf(o.getString(key)) else null } catch (e: Exception) { null }
+    }
+
+    fun setGroupBase(key: String, base: Group?) {
+        val o = obj("gBases")
+        if (base == null) o.remove(key) else o.put(key, base.name)
+        sp.edit().putString("gBases", o.toString()).apply()
     }
 
     /** App aberto pelo Foco que ainda está em uso: nome e quando começou. */

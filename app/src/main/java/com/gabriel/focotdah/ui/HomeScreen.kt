@@ -100,9 +100,9 @@ class HomeScreen(host: Host) : Screen(host) {
         if (claudeIcon != null) {
             val iv = android.widget.ImageView(host.activity)
             iv.setImageDrawable(claudeIcon)
-            dock.addView(ui.iconButton(iv, accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
+            dock.addView(ui.iconButton(iv, bare = true) { Device.openClaude(host.activity, store.claudeLink) }, ui.lp(weight = 1.3f, end = 8))
         } else {
-            dock.addView(ui.pill("Claude", accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
+            dock.addView(ui.pill("Claude") { Device.openClaude(host.activity, store.claudeLink) }, ui.lp(weight = 1.3f, end = 8))
         }
         dock.addView(ui.pill("Apps") { host.open("wheel") }, ui.lp(weight = 1f, end = 8))
         dock.addView(ui.pill("Mais") { host.open("more") }, ui.lp(weight = 1f))

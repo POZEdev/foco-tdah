@@ -16,7 +16,7 @@ object AppOpener {
         val lim = host.store.limit(a.pkg)
 
         // contato planejado para agora (ligar para os pais, os avós): a comunicação abre liberada
-        if (g == Group.COMM && lim != 0) {
+        if (Rules.classify(a.pkg) == Group.COMM && lim != 0) {
             val contact = today.queue().take(3).firstOrNull { it.kind == Kind.CONTACT }
             if (contact != null) {
                 startSession(host, a, contact.title, contact.minutes, null)

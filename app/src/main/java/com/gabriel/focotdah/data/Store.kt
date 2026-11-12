@@ -122,6 +122,11 @@ class Store(context: Context) {
         get() = sp.getLong("sessionStart", 0L)
         set(v) { sp.edit().putLong("sessionStart", v).apply() }
 
+    /** Último grupo escolhido na roda de apps (null = ainda não escolheu). */
+    var wheelGroup: String?
+        get() = sp.getString("wheelGroup", null)
+        set(v) { sp.edit().putString("wheelGroup", v).apply() }
+
     /** Link da conversa do Claude que o botão do Claude abre (vazio = conversa nova). */
     var claudeLink: String
         get() = sp.getString("claudeLink", "") ?: ""

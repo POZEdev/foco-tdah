@@ -106,6 +106,28 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 12))
         root.addView(home, ui.lp(top = 12))
 
+        // botão do Claude
+        val cl = ui.card(padDp = 20)
+        cl.addView(ui.text("Botão do Claude", 13f, ui.dim))
+        cl.addView(ui.text(if (store.claudeLink.isBlank()) "Abre uma conversa nova." else "Abre a conversa do Foco.", 14f, ui.ink), ui.lp(top = 8))
+        cl.addView(ui.pill("Escolher a conversa", small = true) {
+            ui.dialog { box, d ->
+                box.addView(ui.text("Link da conversa", 20f, ui.ink, true))
+                box.addView(ui.text("No Claude, abra a conversa, copie o link (https://claude.ai/chat/...) e cole aqui.", 14f, ui.dim), ui.lp(top = 8))
+                var typed = store.claudeLink
+                box.addView(ui.input("https://claude.ai/chat/...", typed) { typed = it }, ui.lp(top = 12))
+                val r = ui.row()
+                r.addView(ui.pill("Nova sempre", small = true) { store.claudeLink = ""; d.dismiss(); host.reload() }, ui.lp(weight = 1f, end = 8))
+                r.addView(ui.pill("Salvar", accent = true, small = true) {
+                    val t = typed.trim()
+                    if (t.startsWith("https://claude.ai/")) { store.claudeLink = t; d.dismiss(); host.reload() }
+                    else host.toast("O link precisa começar com https://claude.ai/")
+                }, ui.lp(weight = 1f))
+                box.addView(r, ui.lp(top = 16))
+            }
+        }, ui.lp(top = 10))
+        root.addView(cl, ui.lp(top = 12))
+
         // distrações fora do Foco
         val dist = ui.card(padDp = 20)
         dist.addView(ui.text("Apps abertos fora do Foco", 13f, ui.dim))
@@ -138,7 +160,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 4.9", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 4.9.1", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

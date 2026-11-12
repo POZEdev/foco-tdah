@@ -68,10 +68,11 @@ object Device {
         cm.setPrimaryClip(android.content.ClipData.newPlainText("Foco", text))
     }
 
-    fun openClaude(ctx: Context) {
-        // tenta abrir uma conversa nova direto no app; se não der, abre o app
+    fun openClaude(ctx: Context, link: String = "") {
+        // abre a conversa escolhida (ou uma nova) direto no app; se não der, abre o app
+        val url = if (link.startsWith("https://claude.ai/")) link else "https://claude.ai/new"
         try {
-            val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new"))
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .setPackage("com.anthropic.claude")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (i.resolveActivity(ctx.packageManager) != null) {

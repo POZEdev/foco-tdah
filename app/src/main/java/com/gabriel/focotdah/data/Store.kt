@@ -121,6 +121,11 @@ class Store(context: Context) {
         get() = sp.getLong("sessionStart", 0L)
         set(v) { sp.edit().putLong("sessionStart", v).apply() }
 
+    /** Data do nascimento da Maria Flor (epoch day). 0 = ainda não nasceu / não informada. */
+    var birthDay: Long
+        get() = sp.getLong("birthDay", 0L)
+        set(v) { sp.edit().putLong("birthDay", v).apply() }
+
     /** Pausa do bebê vale até este instante (ms). 0 = sem pausa. */
     var babyUntil: Long
         get() = sp.getLong("babyUntil", 0L)

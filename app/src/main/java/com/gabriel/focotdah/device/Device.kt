@@ -150,6 +150,6 @@ object Device {
 class TimeUpReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val what = intent.getStringExtra("what") ?: "Tempo"
-        Device.notifyTimeUp(context, what)
+        Live.timeUp(context, what)
     }
 }

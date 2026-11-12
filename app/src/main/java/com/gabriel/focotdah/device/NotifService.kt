@@ -44,6 +44,7 @@ class NotifService : NotificationListenerService() {
         if (packageManager.getLaunchIntentForPackage(pkg) == null) return
         val store = Store(this)
         if (!store.notifCenter) return
+        if (pkg in store.passApps()) return
         val gi = Groups(store).of(pkg)
         if (!NotifPolicy.holds(gi.base, store.notifHold(gi.key))) return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) == 0) {

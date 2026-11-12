@@ -49,6 +49,16 @@ object Device {
     }
 
     fun openClaude(ctx: Context) {
+        // tenta abrir uma conversa nova direto no app; se não der, abre o app
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new"))
+                .setPackage("com.anthropic.claude")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(ctx.packageManager) != null) {
+                ctx.startActivity(i)
+                return
+            }
+        } catch (e: Exception) { }
         if (!launch(ctx, "com.anthropic.claude")) {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(i)

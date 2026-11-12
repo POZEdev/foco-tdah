@@ -28,6 +28,8 @@ class MainActivity : Activity(), Host {
 
     private val stack = ArrayList<String>()
     private lateinit var container: FrameLayout
+    private lateinit var dock: android.widget.LinearLayout
+    private var imeOpen = false
     private var currentView: View? = null
     private var voiceCallback: ((String) -> Unit)? = null
 
@@ -43,8 +45,13 @@ class MainActivity : Activity(), Host {
         Device.ensureChannel(this)
 
         container = FrameLayout(this)
-        container.setBackgroundColor(Color.parseColor("#A60E1017"))
-        setContentView(container)
+        dock = android.widget.LinearLayout(this)
+        val shell = android.widget.LinearLayout(this)
+        shell.orientation = android.widget.LinearLayout.VERTICAL
+        shell.setBackgroundColor(Color.parseColor("#A60E1017"))
+        shell.addView(container, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        shell.addView(dock, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        setContentView(shell)
 
         // tela inteira: o vidro escuro passa por baixo das barras do sistema
         if (Build.VERSION.SDK_INT >= 30) {
@@ -56,7 +63,7 @@ class MainActivity : Activity(), Host {
         if (Build.VERSION.SDK_INT >= 29) {
             window.isNavigationBarContrastEnforced = false
         }
-        container.setOnApplyWindowInsetsListener { v, insets ->
+        shell.setOnApplyWindowInsetsListener { v, insets ->
             var top = 0
             var bottom = 0
             var left = 0
@@ -68,6 +75,11 @@ class MainActivity : Activity(), Host {
                 left = bars.left
                 right = bars.right
                 bottom = maxOf(bars.bottom, ime.bottom)
+                val open = ime.bottom > 0
+                if (open != imeOpen) {
+                    imeOpen = open
+                    updateDock()
+                }
             } else {
                 top = insets.systemWindowInsetTop
                 left = insets.systemWindowInsetLeft
@@ -77,7 +89,7 @@ class MainActivity : Activity(), Host {
             v.setPadding(left, maxOf(0, top - ui.dp(12)), right, bottom)
             insets
         }
-        container.requestApplyInsets()
+        shell.requestApplyInsets()
 
         stack.add("home")
         show("home", animate = false, forward = true)
@@ -235,11 +247,53 @@ class MainActivity : Activity(), Host {
         }
     }
 
+    // ---------- menu fixo ----------
+    /** Menu flutuante de baixo, igual em todas as telas. Some com o teclado e nos formulários. */
+    private fun updateDock() {
+        val top = stack.lastOrNull() ?: "home"
+        dock.removeAllViews()
+        if (imeOpen || top.startsWith("edit:")) {
+            dock.visibility = View.GONE
+            return
+        }
+        dock.visibility = View.VISIBLE
+        val land = ui.landscape()
+        dock.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(if (land) 4 else 10))
+        val bar = ui.row()
+        bar.background = ui.glass(30, strong = true)
+        bar.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+        val section = if (top == "home") 0 else if (top == "wheel" || top == "apps") 1 else 2
+        fun tab(label: String, index: Int, target: String) {
+            val p = ui.pill(label, accent = section == index, small = land) {
+                if ((stack.lastOrNull() ?: "home") != target) goTop(target, index >= section)
+            }
+            if (section != index) p.background = null
+            bar.addView(p, ui.lp(weight = 1f))
+        }
+        tab("Hoje", 0, "home")
+        bar.addView(ui.iconButton(ui.bulb(), bare = true) { Dialogs.idea(this) }, ui.lp(weight = 0.8f))
+        val icon = Device.appIcon(this, "com.anthropic.claude")
+        if (icon != null) {
+            val iv = android.widget.ImageView(this)
+            iv.setImageDrawable(icon)
+            bar.addView(ui.iconButton(iv, bare = true) { Device.openClaude(this, store.claudeLink) }, ui.lp(weight = 0.8f))
+        } else {
+            val p = ui.pill("Claude", small = land) { Device.openClaude(this, store.claudeLink) }
+            p.background = null
+            bar.addView(p, ui.lp(weight = 1f))
+        }
+        tab("Apps", 1, "wheel")
+        val n = store.held().size
+        tab(if (n > 0) "Mais · " + n else "Mais", 2, "more")
+        dock.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
     // ---------- telas e transições ----------
     private fun create(name: String): Screen {
         return when {
             name == "apps" -> AppsScreen(this)
             name == "more" -> MoreScreen(this)
+            name == "notices" -> NoticesScreen(this)
             name == "wheel" -> WheelScreen(this)
             name == "tasks" -> TasksScreen(this)
             name == "week" -> WeekScreen(this)
@@ -250,6 +304,7 @@ class MainActivity : Activity(), Host {
     }
 
     private fun show(name: String, animate: Boolean, forward: Boolean) {
+        updateDock()
         val view = create(name).build(animate)
         val old = currentView
 

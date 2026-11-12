@@ -136,17 +136,24 @@ class WheelScreen(host: Host) : Screen(host) {
             // roda pequena dos grupos em cima; a roda grande dos apps embaixo
             val dial = GroupDial(host.activity, ui)
             val startIdx = present.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+            // faixa à esquerda: arraste de cima para baixo para passar por todos os grupos
+            val strip = GroupStrip(host.activity, ui)
             dial.setLabels(present.map { it.label }, startIdx) { i ->
                 selectedKey = present[i].key
                 store.wheelGroup = present[i].key
+                strip.setCurrent(i)
                 load(false)
             }
+            strip.setGroups(present.map { it.label }, startIdx) { i -> dial.jumpTo(i) }
             dialView = dial
             root.addView(dial, ui.lp(top = 6))
+            val area = android.widget.FrameLayout(host.activity)
+            area.addView(wheel, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            area.addView(strip, android.widget.FrameLayout.LayoutParams(ui.dp(40), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START))
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(8)
-            root.addView(wheel, wp)
-            root.addView(ui.text("Grupos em cima · roda dos apps · deslize no menu para trocar de tela", 12f, ui.faint), ui.lp(top = 4))
+            root.addView(area, wp)
+            root.addView(ui.text("Arraste a faixa da esquerda para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
         }
         load(true)
 

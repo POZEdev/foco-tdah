@@ -136,6 +136,14 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     private fun cy() = height / 2f
     private fun radius() = min(width, height) / 2f - 34f * d
 
+    /** Escala do conteúdo: quando a roda fica pequena (teclado aberto, tela deitada) tudo encolhe junto. */
+    private fun k(): Float = (radius() / (130f * d)).coerceIn(0.45f, 1f)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        nameCache = null
+    }
+
     private fun clampPos(p: Float): Float = if (items.isEmpty()) 0f else max(0f, min(p, (items.size - 1).toFloat()))
 
     private fun angleOf(x: Float, y: Float): Float =
@@ -164,7 +172,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
 
     private fun itemSize(offset: Float): Float {
         val f = max(0f, 1f - abs(offset) / 4f)
-        return (30f + 14f * f) * d
+        return (30f + 14f * f) * d * k()
     }
 
     private fun drawIcon(c: Canvas, it: WheelItem, x: Float, y: Float, size: Float, focused: Boolean, alpha: Float) {
@@ -216,9 +224,12 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         }
 
         val cur = items[pos.roundToInt().coerceIn(0, items.size - 1)]
-        val big = 64f * d
-        drawIcon(c, cur, cx(), cy() - 50f * d, big, true, 1f)
+        val s = k()
+        val big = 64f * d * s
+        drawIcon(c, cur, cx(), cy() - 50f * d * s, big, true, 1f)
 
+        nameP.textSize = 22f * d * s
+        subP.textSize = 13f * d * s.coerceAtLeast(0.85f)
         val w = (r * 1.35f).toInt()
         var nl = nameCache
         if (nl == null || nl.first != cur.label) {
@@ -231,12 +242,12 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
             nameCache = nl
         }
         c.save()
-        c.translate(cx() - w / 2f, cy() - 6f * d)
+        c.translate(cx() - w / 2f, cy() - 6f * d * s)
         nl.second.draw(c)
         c.restore()
         subP.textAlign = Paint.Align.CENTER
-        c.drawText(cur.sub, cx(), cy() + 6f * d + nl.second.height + 14f * d, subP)
-        c.drawText("toque para abrir · segure para ajustar", cx(), cy() + 6f * d + nl.second.height + 36f * d, subP)
+        c.drawText(cur.sub, cx(), cy() + 6f * d * s + nl.second.height + 14f * d, subP)
+        if (s > 0.8f) c.drawText("toque para abrir · segure para ajustar", cx(), cy() + 6f * d * s + nl.second.height + 36f * d, subP)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

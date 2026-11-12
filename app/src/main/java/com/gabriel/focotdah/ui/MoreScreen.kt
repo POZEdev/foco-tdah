@@ -15,7 +15,7 @@ class MoreScreen(host: Host) : Screen(host) {
 
         root.addView(item("Tarefas", "Criar, editar, pausar e remarcar o que você planejou", "tasks"), ui.lp(top = 12))
         root.addView(item("Semana e mês", "O que você fez, o tempo do mês e as ideias guardadas", "week"), ui.lp(top = 12))
-        root.addView(action("Atualizar o Foco", "Abre o Obtainium para baixar a versão nova", {
+        root.addView(action("Atualizar o Foco", "Abre o Obtainium para baixar a versão nova", true, {
             if (!com.gabriel.focotdah.device.Device.openUpdater(host.activity)) host.toast("Obtainium não encontrado.")
         }), ui.lp(top = 12))
         root.addView(item("Configurações", "Horário de trabalho, modo e tela inicial", "settings"), ui.lp(top = 12))
@@ -24,10 +24,11 @@ class MoreScreen(host: Host) : Screen(host) {
         return root
     }
 
-    private fun action(title: String, subtitle: String, onTap: () -> Unit): View {
+    private fun action(title: String, subtitle: String, accent: Boolean, onTap: () -> Unit): View {
         val c = ui.card(strong = true, padDp = 20)
-        c.addView(ui.text(title, 20f, ui.ink, true))
-        c.addView(ui.text(subtitle, 13f, ui.dim), ui.lp(top = 4))
+        if (accent) c.background = ui.accentBg(24)
+        c.addView(ui.text(title, 20f, if (accent) ui.dark else ui.ink, true))
+        c.addView(ui.text(subtitle, 13f, if (accent) ui.dark else ui.dim), ui.lp(top = 4))
         ui.press(c)
         c.setOnClickListener { onTap() }
         return c

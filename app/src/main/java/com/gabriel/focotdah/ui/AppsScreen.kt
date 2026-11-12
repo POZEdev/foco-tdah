@@ -8,9 +8,10 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import com.gabriel.focotdah.data.GroupInfo
+import com.gabriel.focotdah.data.Groups
 import com.gabriel.focotdah.device.AppInfo
 import com.gabriel.focotdah.device.Device
-import com.gabriel.focotdah.domain.Entry
 import com.gabriel.focotdah.domain.Group
 import com.gabriel.focotdah.domain.Rules
 
@@ -35,10 +36,12 @@ class AppsScreen(host: Host) : Screen(host) {
             store.grouped = !store.grouped
             host.reload()
         }, ui.lpWrap())
+        tools.addView(ui.pill("Roda", small = true) { host.open("wheel") }, ui.lpWrap().also { it.leftMargin = ui.dp(8) })
         if (store.grouped) {
-            tools.addView(ui.pill(if (Group.values().all { store.isCollapsed(it) }) "Abrir tudo" else "Recolher tudo", small = true) {
-                val collapse = !Group.values().all { store.isCollapsed(it) }
-                for (g in Group.values()) store.setCollapsed(g, collapse)
+            val keys = Groups(store).all().map { it.key }
+            tools.addView(ui.pill(if (keys.all { store.isCollapsed(it) }) "Abrir tudo" else "Recolher tudo", small = true) {
+                val collapse = !keys.all { store.isCollapsed(it) }
+                for (k in keys) store.setCollapsed(k, collapse)
                 host.reload()
             }, ui.lpWrap().also { it.leftMargin = ui.dp(8) })
         }
@@ -60,7 +63,7 @@ class AppsScreen(host: Host) : Screen(host) {
         listHolder = list
 
         fill(list, apps)
-        root.addView(ui.text("Toque longo em um app: mudar grupo ou limite de tempo.", 12f, ui.faint), ui.lp(top = 8))
+        root.addView(ui.text("Toque longo em um app: grupo ou limite. Em um grupo seu: renomear ou excluir.", 12f, ui.faint), ui.lp(top = 8))
         if (animate) ui.appear(list)
         return root
     }
@@ -72,14 +75,14 @@ class AppsScreen(host: Host) : Screen(host) {
         fill(l, apps)
     }
 
-    private fun groupOf(pkg: String): Group = store.groupOverride(pkg) ?: Rules.classify(pkg)
+    private var groups = Groups(store)
 
     private fun limitTag(pkg: String): String {
         val l = store.limit(pkg) ?: return ""
         return if (l == 0) "livre" else "$l min"
     }
 
-    private fun appRow(a: AppInfo, g: Group, hidden: Boolean, counts: Map<String, Int>, showGroup: Boolean): View {
+    private fun appRow(a: AppInfo, gi: GroupInfo, hidden: Boolean, counts: Map<String, Int>, showGroup: Boolean): View {
         val row = ui.row()
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(0, ui.dp(8), 0, ui.dp(8))
@@ -99,15 +102,16 @@ class AppsScreen(host: Host) : Screen(host) {
         val shown = if ((counts[a.label] ?: 1) > 1) a.label + " (" + a.pkg.split(".").getOrElse(1) { a.pkg } + ")" else a.label
         val t = ui.text(shown, 17f, if (hidden) ui.faint else ui.ink)
         row.addView(t, ui.lp(weight = 1f))
-        val tag = (if (showGroup) g.label else "") + (if (limitTag(a.pkg).isNotEmpty()) (if (showGroup) " · " else "") + limitTag(a.pkg) else "")
+        val tag = (if (showGroup) gi.label else "") + (if (limitTag(a.pkg).isNotEmpty()) (if (showGroup) " · " else "") + limitTag(a.pkg) else "")
         if (tag.isNotEmpty()) row.addView(ui.text(tag, 11f, ui.faint), ui.lpWrap())
-        row.setOnClickListener { openApp(a, g) }
+        row.setOnClickListener { AppOpener.open(host, a, gi.base) }
         row.setOnLongClickListener { appMenu(a); true }
         return row
     }
 
     private fun fill(list: LinearLayout, apps: List<AppInfo>) {
         list.removeAllViews()
+        groups = Groups(store)
         val mode = today.mode()
         val work = today.work()
         val q = filter.trim().lowercase()
@@ -118,57 +122,48 @@ class AppsScreen(host: Host) : Screen(host) {
             if (matches.isEmpty()) return
             val c = ui.card(padDp = 16)
             for (a in matches) {
-                val g = groupOf(a.pkg)
-                c.addView(appRow(a, g, Rules.isHidden(g, mode, work), counts, true), ui.lp())
+                val gi = groups.of(a.pkg)
+                c.addView(appRow(a, gi, Rules.isHidden(gi.base, mode, work), counts, true), ui.lp())
             }
             list.addView(c, ui.lp(top = 10))
             return
         }
 
-        for (g in Group.values()) {
-            val hidden = Rules.isHidden(g, mode, work)
-            val items = matches.filter { groupOf(it.pkg) == g }
-            if (items.isEmpty()) continue
-            if (hidden && q.isEmpty()) {
+        for (gi in groups.all()) {
+            val hidden = Rules.isHidden(gi.base, mode, work)
+            val items = matches.filter { groups.of(it.pkg).key == gi.key }
+            if (items.isEmpty() && (!gi.custom || q.isNotEmpty())) continue
+            if (hidden && q.isEmpty() && items.isNotEmpty()) {
                 val c = ui.card(padDp = 14)
-                c.addView(ui.text(g.label + ": escondido no modo atual (" + items.size + ")", 13f, ui.faint))
+                c.addView(ui.text(gi.label + ": escondido no modo atual (" + items.size + ")", 13f, ui.faint))
                 list.addView(c, ui.lp(top = 10))
                 continue
             }
-            val collapsed = q.isEmpty() && store.isCollapsed(g)
+            val collapsed = q.isEmpty() && store.isCollapsed(gi.key)
             val c = ui.card(padDp = 16)
             val head = ui.row()
-            head.addView(ui.text(g.label + " (" + items.size + ")", 13f, ui.accent, true), ui.lp(weight = 1f))
+            head.addView(ui.text(gi.label + " (" + items.size + ")", 13f, ui.accent, true), ui.lp(weight = 1f))
             head.addView(ui.text(if (collapsed) "▸" else "▾", 14f, ui.dim), ui.lpWrap())
             head.setPadding(0, ui.dp(2), 0, ui.dp(2))
             head.setOnClickListener {
-                store.setCollapsed(g, !store.isCollapsed(g))
+                store.setCollapsed(gi.key, !store.isCollapsed(gi.key))
                 fill(list, apps)
+            }
+            head.setOnLongClickListener {
+                if (gi.custom) GroupDialogs.manage(host, gi) { host.reload() }
+                else host.toast("Grupos de fábrica não podem ser alterados.")
+                true
             }
             c.addView(head, ui.lp())
             if (!collapsed) {
-                val hint = if (Rules.needsPurpose(g, store.purposeAll) && !Rules.needsPurpose(g, false)) "propósito rápido antes de abrir" else g.hint
+                val g = gi.base
+                val hint = if (items.isEmpty()) "vazio: mova apps para cá com toque longo no app"
+                    else if (Rules.needsPurpose(g, store.purposeAll) && !Rules.needsPurpose(g, false)) "propósito rápido antes de abrir"
+                    else g.hint
                 c.addView(ui.text(hint, 11f, ui.faint), ui.lp(top = 2, bottom = 4))
-                for (a in items) c.addView(appRow(a, g, hidden, counts, false), ui.lp())
+                for (a in items) c.addView(appRow(a, gi, hidden, counts, false), ui.lp())
             }
             list.addView(c, ui.lp(top = 10))
-        }
-    }
-
-    private fun openApp(a: AppInfo, g: Group) {
-        val hiddenNow = Rules.isHidden(g, today.mode(), today.work())
-        val lim = store.limit(a.pkg)
-        when (Rules.entryFor(g, store.purposeAll, lim)) {
-            Entry.DIRECT -> Device.launch(host.activity, a.pkg)
-            Entry.DIRECT_WITH_LIMIT -> {
-                val min = Rules.limitMinutes(today.work(), lim)
-                Device.scheduleTimeUp(host.activity, a.label, min)
-                store.sessionApp = a.label
-                store.sessionStart = System.currentTimeMillis()
-                host.toast(a.label + ": aviso em " + min + " min.")
-                Device.launch(host.activity, a.pkg)
-            }
-            Entry.PURPOSE -> Dialogs.purpose(host, a, g, hiddenNow, lim)
         }
     }
 
@@ -190,11 +185,18 @@ class AppsScreen(host: Host) : Screen(host) {
     }
 
     private fun changeGroup(a: AppInfo) {
-        val groups = Group.values().toList()
-        val labels = groups.map { it.label + " · " + it.hint }
+        val all = Groups(store).all()
+        val labels = all.map { it.label + " · " + (if (it.custom) "seu grupo" else it.base.hint) } + "＋ Novo grupo"
         ui.listDialog("Grupo de " + a.label, labels) { i ->
-            store.setGroup(a.pkg, groups[i])
-            host.reload()
+            if (i < all.size) {
+                store.setGroupKey(a.pkg, all[i].key)
+                host.reload()
+            } else {
+                GroupDialogs.create(host) { key ->
+                    store.setGroupKey(a.pkg, key)
+                    host.reload()
+                }
+            }
         }
     }
 }

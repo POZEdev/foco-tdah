@@ -120,15 +120,23 @@ class MainActivity : Activity(), Host {
             swX = e.rawX
             swY = e.rawY
             val top = stack.lastOrNull() ?: "home"
-            swOk = !top.startsWith("edit:") && !swipeBlocked(container, e.rawX.toInt(), e.rawY.toInt())
+            // só troca de tela deslizando no menu de baixo ou logo acima dele (cerca de um dedo)
+            swOk = !top.startsWith("edit:") && inSwipeZone(e.rawY)
         }
         val handled = super.dispatchTouchEvent(e)
         if (e.actionMasked == MotionEvent.ACTION_UP && swOk) {
             val dx = e.rawX - swX
             val dy = e.rawY - swY
-            if (abs(dx) > ui.dp(110) && abs(dy) < abs(dx) * 0.5f) swipe(dx < 0)
+            if (abs(dx) > ui.dp(70) && abs(dy) < abs(dx) * 0.6f) swipe(dx < 0)
         }
         return handled
+    }
+
+    private fun inSwipeZone(rawY: Float): Boolean {
+        if (dock.visibility != View.VISIBLE || dock.height == 0) return false
+        val loc = IntArray(2)
+        dock.getLocationOnScreen(loc)
+        return rawY >= loc[1] - ui.dp(64)
     }
 
     /** Áreas que usam o gesto horizontal (a roda, listas que rolam de lado) não trocam de tela. */
@@ -184,6 +192,7 @@ class MainActivity : Activity(), Host {
         val app = store.sessionApp ?: return
         val minutes = ((System.currentTimeMillis() - store.sessionStart) / 60_000L).toInt()
         Device.cancelTimeUp(this, app)
+        com.gabriel.focotdah.device.Live.hide(this)
         store.sessionApp = null
         toast(app + ": " + (if (minutes < 1) "menos de 1 min" else minutes.toString() + " min") + ".")
     }

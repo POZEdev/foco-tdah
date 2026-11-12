@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.ScrollView
 import android.widget.TextView
 import com.gabriel.focotdah.domain.Mode
 
@@ -26,7 +27,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         val chips = ArrayList<Chip>()
         val r = ui.row()
         for (m in modes) {
-            val c = ui.chip(m.label, store.mode == m) { tapped ->
+            val c = ui.chip(if (m == Mode.AUTO) "Auto" else m.label, store.mode == m) { tapped ->
                 store.mode = m
                 for (x in chips) x.selected = (x === tapped)
             }
@@ -36,6 +37,25 @@ class SettingsScreen(host: Host) : Screen(host) {
         modeCard.addView(r, ui.lp(top = 10))
         modeCard.addView(ui.text("Automático: foco no horário de trabalho, livre fora dele.", 12f, ui.faint), ui.lp(top = 8))
         root.addView(modeCard, ui.lp(top = 16))
+
+        // trava de propósito
+        val lock = ui.card(padDp = 20)
+        lock.addView(ui.text("Trava de propósito", 13f, ui.dim))
+        lock.addView(ui.text("Antes de abrir um app, escreva para quê. Bancos ficam sempre livres.", 14f, ui.ink), ui.lp(top = 8))
+        val lockChips = ArrayList<Chip>()
+        val lr = ui.row()
+        val lockNames = listOf("Todos os apps", "Só distrações")
+        for (i in lockNames.indices) {
+            val on = (i == 0) == store.purposeAll
+            val c = ui.chip(lockNames[i], on) { tapped ->
+                store.purposeAll = (i == 0)
+                for (x in lockChips) x.selected = (x === tapped)
+            }
+            lockChips.add(c)
+            lr.addView(c.view, ui.lp(weight = 1f, end = 6))
+        }
+        lock.addView(lr, ui.lp(top = 12))
+        root.addView(lock, ui.lp(top = 12))
 
         // trabalho
         val work = ui.card(padDp = 20)
@@ -76,10 +96,13 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 4.0", 12f, ui.faint), ui.lp(top = 16))
+        root.addView(ui.text("Foco Maria Flor · versão 4.1", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
-        return root
+        val sv = ScrollView(host.activity)
+        sv.isVerticalScrollBarEnabled = false
+        sv.addView(root)
+        return sv
     }
 
     private fun clamp(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v

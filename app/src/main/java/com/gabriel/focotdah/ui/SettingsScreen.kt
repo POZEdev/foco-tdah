@@ -1,0 +1,98 @@
+package com.gabriel.focotdah.ui
+
+import android.content.Intent
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.TextView
+import com.gabriel.focotdah.domain.Mode
+
+/** Configurações: horário de trabalho, modo e atalho para definir como tela inicial. */
+class SettingsScreen(host: Host) : Screen(host) {
+
+    override fun build(animate: Boolean): View {
+        val root = ui.column()
+        root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
+
+        val head = ui.row()
+        head.addView(ui.pill("‹ Voltar", small = true) { host.back() }, ui.lpWrap())
+        head.addView(ui.text("  Configurações", 22f, ui.ink, true), ui.lp(weight = 1f))
+        root.addView(head, ui.lp())
+
+        // modo
+        val modeCard = ui.card(strong = true, padDp = 20)
+        modeCard.addView(ui.text("Modo", 13f, ui.dim))
+        val modes = listOf(Mode.AUTO, Mode.FOCUS, Mode.FREE)
+        val chips = ArrayList<Chip>()
+        val r = ui.row()
+        for (m in modes) {
+            val c = ui.chip(m.label, store.mode == m) { tapped ->
+                store.mode = m
+                for (x in chips) x.selected = (x === tapped)
+            }
+            chips.add(c)
+            r.addView(c.view, ui.lp(weight = 1f, end = 6))
+        }
+        modeCard.addView(r, ui.lp(top = 10))
+        modeCard.addView(ui.text("Automático: foco no horário de trabalho, livre fora dele.", 12f, ui.faint), ui.lp(top = 8))
+        root.addView(modeCard, ui.lp(top = 16))
+
+        // trabalho
+        val work = ui.card(padDp = 20)
+        work.addView(ui.text("Horário de trabalho (dias úteis)", 13f, ui.dim))
+        work.addView(stepper("Começa às", { store.workStartHour.toString() + "h" }, {
+            store.workStartHour = clamp(store.workStartHour - 1, 0, store.workEndHour - 1)
+        }, {
+            store.workStartHour = clamp(store.workStartHour + 1, 0, store.workEndHour - 1)
+        }), ui.lp(top = 10))
+        work.addView(stepper("Termina às", { store.workEndHour.toString() + "h" }, {
+            store.workEndHour = clamp(store.workEndHour - 1, store.workStartHour + 1, 24)
+        }, {
+            store.workEndHour = clamp(store.workEndHour + 1, store.workStartHour + 1, 24)
+        }), ui.lp(top = 10))
+        root.addView(work, ui.lp(top = 12))
+
+        // tela inicial
+        val home = ui.card(padDp = 20)
+        home.addView(ui.text("Tela inicial", 13f, ui.dim))
+        home.addView(ui.text("Para usar este app no lugar da One UI, escolha \"Foco Maria Flor\" como tela inicial padrão.", 14f, ui.ink), ui.lp(top = 8))
+        home.addView(ui.pill("Abrir ajustes da tela inicial", accent = true, small = true) {
+            try {
+                host.activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            } catch (e: Exception) {
+                host.toast("Abra Configurações, Apps, Apps padrão, Tela inicial.")
+            }
+        }, ui.lp(top = 12))
+        root.addView(home, ui.lp(top = 12))
+
+        // tarefas
+        val tasks = ui.card(padDp = 20)
+        tasks.addView(ui.text("Tarefas iniciais", 13f, ui.dim))
+        tasks.addView(ui.pill("Restaurar as tarefas iniciais", small = true) {
+            ui.confirmDialog("Restaurar tarefas?", "As tarefas voltam à lista inicial. O que você já fez continua no histórico.", "Restaurar") {
+                store.resetTodos()
+                host.toast("Tarefas restauradas.")
+            }
+        }, ui.lp(top = 10))
+        root.addView(tasks, ui.lp(top = 12))
+
+        root.addView(ui.text("Foco Maria Flor · versão 4.0", 12f, ui.faint), ui.lp(top = 16))
+
+        if (animate) ui.appear(root)
+        return root
+    }
+
+    private fun clamp(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v
+
+    private fun stepper(name: String, value: () -> String, minus: () -> Unit, plus: () -> Unit): View {
+        val r = ui.row()
+        r.addView(ui.text(name, 15f, ui.ink), ui.lp(weight = 1f))
+        val v: TextView = ui.text(value(), 16f, ui.accent, true)
+        v.minWidth = ui.dp(64)
+        v.gravity = Gravity.CENTER
+        r.addView(ui.pill("−", small = true) { minus(); v.text = value() }, ui.lpWrap())
+        r.addView(v, ui.lpWrap())
+        r.addView(ui.pill("+", small = true) { plus(); v.text = value() }, ui.lpWrap())
+        return r
+    }
+}

@@ -57,16 +57,22 @@ class MainActivity : Activity(), Host {
         container.setOnApplyWindowInsetsListener { v, insets ->
             var top = 0
             var bottom = 0
+            var left = 0
+            var right = 0
             if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
                 top = bars.top
+                left = bars.left
+                right = bars.right
                 bottom = maxOf(bars.bottom, ime.bottom)
             } else {
                 top = insets.systemWindowInsetTop
+                left = insets.systemWindowInsetLeft
+                right = insets.systemWindowInsetRight
                 bottom = insets.systemWindowInsetBottom
             }
-            v.setPadding(0, maxOf(0, top - ui.dp(12)), 0, bottom)
+            v.setPadding(left, maxOf(0, top - ui.dp(12)), right, bottom)
             insets
         }
         container.requestApplyInsets()

@@ -5,12 +5,10 @@ data class Held(val pkg: String, val title: String, val text: String, val ms: Lo
 
 /** Quais grupos têm os avisos guardados. Só a regra; quem escuta o Android é a ponte (device). */
 object NotifPolicy {
-    /** Sem escolha do usuário, só Compras e Vídeo ficam guardados. */
-    fun holdByDefault(g: Group): Boolean = g == Group.SHOP || g == Group.VIDEO
+    /** Sem escolha do usuário, todo grupo fica guardado: nenhum app interrompe. */
+    @Suppress("UNUSED_PARAMETER")
+    fun holdByDefault(g: Group): Boolean = true
 
-    /** [choice] é a escolha do usuário para o grupo (null = padrão). Grupos livres sempre passam. */
-    fun holds(g: Group, choice: Boolean?): Boolean {
-        if (Rules.isFree(g)) return false
-        return choice ?: holdByDefault(g)
-    }
+    /** [choice] é a escolha do usuário para o grupo (null = padrão): false deixa o grupo passar. */
+    fun holds(g: Group, choice: Boolean?): Boolean = choice ?: holdByDefault(g)
 }

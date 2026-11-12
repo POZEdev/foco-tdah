@@ -95,6 +95,8 @@ class AppsScreen(host: Host) : Screen(host) {
             Entry.DIRECT_WITH_LIMIT -> {
                 val min = Rules.commLimitMinutes(today.work())
                 Device.scheduleTimeUp(host.activity, a.label, min)
+                store.sessionApp = a.label
+                store.sessionStart = System.currentTimeMillis()
                 host.toast(a.label + ": aviso em " + min + " min.")
                 Device.launch(host.activity, a.pkg)
             }

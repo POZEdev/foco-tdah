@@ -271,8 +271,17 @@ class Ui(val activity: Activity) {
     fun listDialog(title: String, options: List<String>, onPick: (Int) -> Unit) {
         dialog { box, d ->
             box.addView(text(title, 20f, ink, true))
+            val items = column()
             for (i in options.indices) {
-                box.addView(pill(options[i]) { d.dismiss(); onPick(i) }, lp(top = 10))
+                items.addView(pill(options[i]) { d.dismiss(); onPick(i) }, lp(top = 10))
+            }
+            if (options.size > 6) {
+                val sv = android.widget.ScrollView(activity)
+                sv.isVerticalScrollBarEnabled = false
+                sv.addView(items, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                box.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (activity.resources.displayMetrics.heightPixels * 0.55f).toInt()))
+            } else {
+                box.addView(items, lp())
             }
             box.addView(pill("Cancelar", small = true) { d.dismiss() }, lp(top = 14))
         }

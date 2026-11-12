@@ -22,6 +22,11 @@ class AppsScreen(host: Host) : Screen(host) {
     private val today = Today(store)
     private var filter = ""
 
+    companion object {
+        /** Onde a lista estava, para não voltar ao topo ao mover um app de grupo. */
+        var keepY = 0
+    }
+
     override fun build(animate: Boolean): View {
         val apps: List<AppInfo> = Device.listApps(host.activity)
         val root = ui.column()
@@ -57,6 +62,9 @@ class AppsScreen(host: Host) : Screen(host) {
 
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
+        val restoreY = if (animate) 0 else keepY
+        keepY = restoreY
+        sv.setOnScrollChangeListener { _, _, y, _, _ -> keepY = y }
         val list = ui.column()
         sv.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -68,7 +76,11 @@ class AppsScreen(host: Host) : Screen(host) {
 
         fill(list, apps)
         root.addView(ui.text("Segure um app e arraste para outro grupo; solte sem mover para ajustar o limite.", 12f, ui.faint), ui.lp(top = 8))
-        if (animate) ui.appear(list)
+        if (animate) {
+            ui.appear(list)
+        } else if (restoreY > 0) {
+            sv.post { sv.scrollTo(0, restoreY) }
+        }
         return root
     }
 

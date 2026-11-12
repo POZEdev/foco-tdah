@@ -180,6 +180,30 @@ class Store(context: Context) {
         get() = sp.getString("claudeLink", "") ?: ""
         set(v) { sp.edit().putString("claudeLink", v).apply() }
 
+    /** Sessão em uso: pacote, objetivo e a tarefa de onde o tempo sai (para o aviso de fim). */
+    var sessionPkg: String?
+        get() = sp.getString("sessionPkg", null)
+        set(v) { sp.edit().putString("sessionPkg", v).apply() }
+
+    var sessionGoal: String?
+        get() = sp.getString("sessionGoal", null)
+        set(v) { sp.edit().putString("sessionGoal", v).apply() }
+
+    var sessionNext: String?
+        get() = sp.getString("sessionNext", null)
+        set(v) { sp.edit().putString("sessionNext", v).apply() }
+
+    /** Minutos estendidos hoje ("+5 min"). Zera sozinho no dia seguinte. */
+    fun extraToday(): Int {
+        val day = java.time.LocalDate.now().toEpochDay()
+        return if (sp.getLong("extraDay", -1L) == day) sp.getInt("extraMin", 0) else 0
+    }
+
+    fun addExtra(min: Int) {
+        val day = java.time.LocalDate.now().toEpochDay()
+        sp.edit().putLong("extraDay", day).putInt("extraMin", extraToday() + min).apply()
+    }
+
     /** Data do nascimento da Maria Flor (epoch day). 0 = ainda não nasceu / não informada. */
     var birthDay: Long
         get() = sp.getLong("birthDay", 0L)

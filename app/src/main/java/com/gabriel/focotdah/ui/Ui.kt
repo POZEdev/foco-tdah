@@ -181,6 +181,20 @@ class Ui(val activity: Activity) {
         return f
     }
 
+    /** Lupa em traço simples. */
+    fun lens(color: Int = ink): View = object : View(activity) {
+        override fun onDraw(c: android.graphics.Canvas) {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = width * 0.09f
+            p.strokeCap = android.graphics.Paint.Cap.ROUND
+            p.color = color
+            val w = width.toFloat()
+            c.drawCircle(w * 0.43f, w * 0.43f, w * 0.25f, p)
+            c.drawLine(w * 0.62f, w * 0.62f, w * 0.84f, w * 0.84f, p)
+        }
+    }
+
     /** Lâmpada em traço simples, desenhada na hora (genérica, sem marca). */
     fun bulb(color: Int = ink): View = object : View(activity) {
         override fun onDraw(c: android.graphics.Canvas) {

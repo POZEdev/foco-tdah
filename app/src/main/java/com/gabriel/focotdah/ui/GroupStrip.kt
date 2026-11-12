@@ -47,6 +47,13 @@ class GroupStrip(context: Context, private val ui: Ui) : View(context), SwipeGua
 
     override fun blocks(rawX: Int, rawY: Int): Boolean = true
 
+    /** Fina quando parada (não atrapalha a roda); larga enquanto arrasta, para caber o nome do grupo. */
+    private fun widen(wide: Boolean) {
+        val lp = layoutParams ?: return
+        lp.width = ((if (wide) 220 else 40) * d).toInt()
+        layoutParams = lp
+    }
+
     private fun top() = 16f * d
     private fun bottom() = height - 16f * d
     private fun yOf(i: Int): Float = if (count <= 1) top() else top() + (bottom() - top()) * i / (count - 1f)
@@ -65,6 +72,7 @@ class GroupStrip(context: Context, private val ui: Ui) : View(context), SwipeGua
         if (count == 0) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                if (!dragging) widen(true)
                 dragging = true
                 parent?.requestDisallowInterceptTouchEvent(true)
                 val f = ((e.y - top()) / (bottom() - top())).coerceIn(0f, 1f)
@@ -78,6 +86,7 @@ class GroupStrip(context: Context, private val ui: Ui) : View(context), SwipeGua
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragging = false
+                widen(false)
                 invalidate()
             }
         }

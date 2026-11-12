@@ -88,7 +88,23 @@ class SettingsScreen(host: Host) : Screen(host) {
             GroupDialogs.manageAll(host) { host.reload() }
         }, ui.lp(top = 10))
         appsCard.addView(ui.pill("Copiar grupos e limites", small = true) {
-            com.gabriel.focotdah.device.Device.copyText(host.activity, store.exportPrefs())
+            val out = org.json.JSONObject(store.exportPrefs())
+            val gs = com.gabriel.focotdah.data.Groups(store)
+            val glist = org.json.JSONArray()
+            for (g in gs.all()) {
+                glist.put(org.json.JSONObject().put("key", g.key).put("nome", g.label).put("regra", g.base.name).put("criado", g.custom))
+            }
+            out.put("todosGrupos", glist)
+            val alist = org.json.JSONArray()
+            for (a in com.gabriel.focotdah.device.Device.listApps(host.activity)) {
+                val g = gs.of(a.pkg)
+                val o = org.json.JSONObject().put("app", a.label).put("pkg", a.pkg).put("grupo", g.label).put("key", g.key)
+                val lim = store.limit(a.pkg)
+                if (lim != null) o.put("limite", lim)
+                alist.put(o)
+            }
+            out.put("todosApps", alist)
+            com.gabriel.focotdah.device.Device.copyText(host.activity, out.toString(2))
             host.toast("Copiado. Cole na conversa com o Claude.")
         }, ui.lp(top = 10))
         root.addView(appsCard, ui.lp(top = 12))
@@ -193,7 +209,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 5.3", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 5.4", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

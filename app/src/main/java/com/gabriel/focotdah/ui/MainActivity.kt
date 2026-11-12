@@ -162,6 +162,7 @@ class MainActivity : Activity(), Host {
         return when {
             name == "apps" -> AppsScreen(this)
             name == "more" -> MoreScreen(this)
+            name == "wheel" -> WheelScreen(this)
             name == "tasks" -> TasksScreen(this)
             name == "week" -> WeekScreen(this)
             name == "settings" -> SettingsScreen(this)

@@ -1,12 +1,14 @@
 package com.gabriel.focotdah.ui
 
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
 
 /** Menu "Mais": telas opcionais, para a principal continuar enxuta. */
 class MoreScreen(host: Host) : Screen(host) {
     override fun build(animate: Boolean): View {
         val root = ui.column()
-        root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
+        root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
 
         val head = ui.row()
         head.addView(ui.pill("‹ Hoje", small = true) { host.back() }, ui.lpWrap())
@@ -21,7 +23,11 @@ class MoreScreen(host: Host) : Screen(host) {
         root.addView(item("Configurações", "Horário de trabalho, modo e tela inicial", "settings"), ui.lp(top = 12))
 
         if (animate) ui.appear(root)
-        return root
+        val sv = ScrollView(host.activity)
+        sv.isVerticalScrollBarEnabled = false
+        sv.overScrollMode = View.OVER_SCROLL_NEVER
+        sv.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return sv
     }
 
     private fun action(title: String, subtitle: String, accent: Boolean, onTap: () -> Unit): View {

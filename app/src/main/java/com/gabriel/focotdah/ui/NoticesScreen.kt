@@ -23,7 +23,7 @@ class NoticesScreen(host: Host) : Screen(host) {
         if (!Notif.accessOn(host.activity)) {
             val c = ui.card(strong = true, padDp = 20)
             c.addView(ui.text("Central desligada", 15f, ui.ink, true))
-            c.addView(ui.text("Com o acesso às notificações, o Foco guarda aqui os avisos de Compras e Vídeo em vez de deixar interromper. Ligações, alarmes, bancos e mensagens continuam passando. Nada sai do aparelho.", 14f, ui.dim), ui.lp(top = 8))
+            c.addView(ui.text("Com o acesso às notificações, o Foco guarda aqui os avisos de todos os apps em vez de deixar interromper, e só mostra quantos são. Ligações e alarmes continuam passando. Nada sai do aparelho.", 14f, ui.dim), ui.lp(top = 8))
             c.addView(ui.pill("Permitir acesso", accent = true, small = true) { Notif.openAccess(host.activity) }, ui.lp(top = 12))
             root.addView(c, ui.lp(top = 16))
         }

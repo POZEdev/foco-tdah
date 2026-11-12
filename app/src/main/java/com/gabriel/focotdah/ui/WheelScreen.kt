@@ -28,7 +28,10 @@ class WheelScreen(host: Host) : Screen(host) {
         val mode = today.mode()
         val work = today.work()
         val groups = Groups(store)
-        val visible = apps.filter { !Rules.isHidden(groups.of(it.pkg).base, mode, work) }
+        val visible = apps.filter {
+            val gi = groups.of(it.pkg)
+            !Rules.isHidden(gi.base, mode, work) || gi.key in AppsScreen.shown
+        }
         val present = groups.all().filter { gi -> visible.any { groups.of(it.pkg).key == gi.key } }
         val order = groups.all().map { it.key }
         val land = ui.landscape()
@@ -44,6 +47,10 @@ class WheelScreen(host: Host) : Screen(host) {
 
         val title = ui.row()
         title.addView(ui.text("Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
+        val lensBtn = ui.iconButton(ui.lens()) { search(apps, groups) }
+        val lensLp = ui.lpWrap()
+        lensLp.rightMargin = ui.dp(8)
+        title.addView(lensBtn, lensLp)
         if (!land) {
             title.addView(ui.pill("Lista", small = true) { host.open("apps") }, ui.lpWrap())
             val aj = ui.lpWrap()
@@ -116,5 +123,36 @@ class WheelScreen(host: Host) : Screen(host) {
 
         if (animate) ui.appear(root)
         return root
+    }
+
+    /** Busca pelo nome: digite e toque no app para abrir (respeitando a trava do grupo). */
+    private fun search(apps: List<AppInfo>, groups: Groups) {
+        ui.dialog { box, d ->
+            box.addView(ui.text("Buscar app", 20f, ui.ink, true))
+            val results = ui.column()
+            fun show(q: String) {
+                results.removeAllViews()
+                val t = q.trim().lowercase()
+                if (t.isEmpty()) return
+                val found = apps.filter { it.label.lowercase().contains(t) }.take(8)
+                if (found.isEmpty()) {
+                    results.addView(ui.text("Nenhum app com esse nome.", 13f, ui.faint), ui.lp(top = 8))
+                }
+                for (a in found) {
+                    val gi = groups.of(a.pkg)
+                    results.addView(ui.pill(a.label + "  ·  " + gi.label, small = true) {
+                        d.dismiss()
+                        lastPkg = a.pkg
+                        AppOpener.open(host, a, gi.base)
+                    }, ui.lp(top = 8))
+                }
+            }
+            val et = ui.input("Nome do app") { show(it) }
+            box.addView(et, ui.lp(top = 12))
+            box.addView(results, ui.lp(top = 4))
+            box.addView(ui.pill("Fechar", small = true) { d.dismiss() }, ui.lp(top = 14))
+            et.requestFocus()
+            d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        }
     }
 }

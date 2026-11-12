@@ -23,13 +23,13 @@ class AppsScreen(host: Host) : Screen(host) {
     override fun build(animate: Boolean): View {
         val apps: List<AppInfo> = Device.listApps(host.activity)
         val root = ui.column()
-        root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
+        root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
 
         val head = ui.row()
         head.addView(ui.pill("‹ Hoje", small = true) { host.back() }, ui.lpWrap())
         head.addView(ui.text("  Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
         root.addView(head, ui.lp())
-        root.addView(ui.text(today.modeLine(), 13f, ui.dim), ui.lp(top = 8))
+        if (!ui.landscape()) root.addView(ui.text(today.modeLine(), 13f, ui.dim), ui.lp(top = 8))
 
         val tools = ui.row()
         tools.addView(ui.pill(if (store.grouped) "Ver A–Z" else "Ver grupos", small = true) {

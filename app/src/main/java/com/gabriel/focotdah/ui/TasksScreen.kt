@@ -13,7 +13,7 @@ class TasksScreen(host: Host) : Screen(host) {
 
     override fun build(animate: Boolean): View {
         val root = ui.column()
-        root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
+        root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
 
         val head = ui.row()
         head.addView(ui.pill("‹ Voltar", small = true) { host.back() }, ui.lpWrap())
@@ -29,6 +29,10 @@ class TasksScreen(host: Host) : Screen(host) {
         p.topMargin = ui.dp(12)
         root.addView(sv, p)
 
+        // tarefas de uma vez só que já foram feitas saem da lista sozinhas (o histórico continua)
+        val doneIds = store.log().map { it.id }.toSet()
+        val all = store.todos()
+        if (all.any { it.once && it.id in doneIds }) store.saveTodos(all.filter { !(it.once && it.id in doneIds) })
         val todos = store.todos().sortedWith(compareBy<Todo>({ !it.active }, { it.priority }))
         for (t in todos) {
             list.addView(row(t, todos), ui.lp(top = 10))

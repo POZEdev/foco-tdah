@@ -11,10 +11,11 @@ class MoreScreen(host: Host) : Screen(host) {
         root.setPadding(ui.dp(20), ui.top(), ui.dp(20), ui.dp(16))
 
         val head = ui.row()
-        head.addView(ui.pill("‹ Hoje", small = true) { host.back() }, ui.lpWrap())
-        head.addView(ui.text("  Mais", 22f, ui.ink, true), ui.lp(weight = 1f))
+        head.addView(ui.text("Mais", 22f, ui.ink, true), ui.lp(weight = 1f))
         root.addView(head, ui.lp(bottom = 8))
 
+        val nHeld = store.held().size
+        root.addView(item("Avisos", if (nHeld > 0) nHeld.toString() + " guardados para ver quando você decidir" else "Notificações guardadas em vez de interromper", "notices"), ui.lp(top = 12))
         root.addView(item("Tarefas", "Criar, editar, pausar e remarcar o que você planejou", "tasks"), ui.lp(top = 12))
         root.addView(item("Semana e mês", "O que você fez, o tempo do mês e as ideias guardadas", "week"), ui.lp(top = 12))
         root.addView(action("Atualizar o Foco", "Abre o Obtainium para baixar a versão nova", true, {

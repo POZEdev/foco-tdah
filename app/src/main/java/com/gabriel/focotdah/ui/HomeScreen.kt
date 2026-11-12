@@ -95,8 +95,15 @@ class HomeScreen(host: Host) : Screen(host) {
 
         // dock
         val dock = ui.row()
-        dock.addView(ui.pill("Ideia") { Dialogs.idea(host) }, ui.lp(weight = 1f, end = 8))
-        dock.addView(ui.pill("Claude", accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
+        dock.addView(ui.iconButton(ui.bulb()) { Dialogs.idea(host) }, ui.lp(weight = 1f, end = 8))
+        val claudeIcon = Device.appIcon(host.activity, "com.anthropic.claude")
+        if (claudeIcon != null) {
+            val iv = android.widget.ImageView(host.activity)
+            iv.setImageDrawable(claudeIcon)
+            dock.addView(ui.iconButton(iv, accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
+        } else {
+            dock.addView(ui.pill("Claude", accent = true) { Device.openClaude(host.activity) }, ui.lp(weight = 1.3f, end = 8))
+        }
         dock.addView(ui.pill("Apps") { host.open("wheel") }, ui.lp(weight = 1f, end = 8))
         dock.addView(ui.pill("Mais") { host.open("more") }, ui.lp(weight = 1f))
         col.addView(dock, ui.lp(top = 20))

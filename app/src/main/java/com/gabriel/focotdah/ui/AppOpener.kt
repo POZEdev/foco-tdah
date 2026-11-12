@@ -19,6 +19,7 @@ object AppOpener {
                 Device.scheduleTimeUp(host.activity, a.label, min)
                 host.store.sessionApp = a.label
                 host.store.sessionStart = System.currentTimeMillis()
+                com.gabriel.focotdah.device.Live.show(host.activity, a.pkg, a.label, "", min)
                 host.toast(a.label + ": aviso em " + min + " min.")
                 Device.launch(host.activity, a.pkg)
             }

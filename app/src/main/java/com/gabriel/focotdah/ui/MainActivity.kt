@@ -44,6 +44,33 @@ class MainActivity : Activity(), Host {
         container.setBackgroundColor(Color.parseColor("#A60E1017"))
         setContentView(container)
 
+        // tela inteira: o vidro escuro passa por baixo das barras do sistema
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        container.setOnApplyWindowInsetsListener { v, insets ->
+            var top = 0
+            var bottom = 0
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
+                top = bars.top
+                bottom = maxOf(bars.bottom, ime.bottom)
+            } else {
+                top = insets.systemWindowInsetTop
+                bottom = insets.systemWindowInsetBottom
+            }
+            v.setPadding(0, maxOf(0, top - ui.dp(12)), 0, bottom)
+            insets
+        }
+        container.requestApplyInsets()
+
         stack.add("home")
         show("home", animate = false, forward = true)
 

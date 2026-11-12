@@ -126,6 +126,17 @@ class SettingsScreen(host: Host) : Screen(host) {
                 host.toast(g.label + ": " + (if (now) "guarda" else "passa"))
             }
         }, ui.lp(top = 10))
+        val passing = store.passApps()
+        if (passing.isNotEmpty()) {
+            nc.addView(ui.pill("Apps que sempre passam · " + passing.size, small = true) {
+                val apps = com.gabriel.focotdah.device.Device.listApps(host.activity).filter { it.pkg in store.passApps() }
+                ui.listDialog("Toque para voltar a guardar", apps.map { it.label }) { idx ->
+                    store.setAppPass(apps[idx].pkg, false)
+                    host.toast(apps[idx].label + ": volta a guardar.")
+                    host.reload()
+                }
+            }, ui.lp(top = 10))
+        }
         root.addView(nc, ui.lp(top = 12))
 
         // botão do Claude
@@ -182,7 +193,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 5.2", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 5.3", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

@@ -19,14 +19,11 @@ class HomeScreen(host: Host) : Screen(host) {
     private val today = Today(store)
 
     override fun build(animate: Boolean): View {
-        val scroll = ScrollView(host.activity)
-        scroll.isFillViewport = true
-        scroll.isVerticalScrollBarEnabled = false
-
+        // Tela fixa, como um menu: sem rolagem.
         val col = ui.column()
         col.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(24))
-        scroll.addView(col, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val dm = host.activity.resources.displayMetrics
+        val compact = dm.heightPixels / dm.density < 720f
 
         val todos = store.todos()
         val queue = today.queue()
@@ -70,7 +67,7 @@ class HomeScreen(host: Host) : Screen(host) {
         if (soon.isNotEmpty()) {
             val more = ui.card(padDp = 16)
             more.addView(ui.text("Mais tarde", 13f, ui.dim))
-            for (p in soon.take(3)) {
+            for (p in soon.take(if (compact) 2 else 3)) {
                 more.addView(ui.text(p.first.title, 14f, ui.dim), ui.lp(top = 8))
                 more.addView(ui.text(p.second + " · " + Stats.formatMinutes(p.first.minutes), 11f, ui.faint), ui.lp(top = 2))
             }
@@ -91,7 +88,7 @@ class HomeScreen(host: Host) : Screen(host) {
         col.addView(dock, ui.lp(top = 20))
 
         if (animate) ui.appear(col)
-        return scroll
+        return col
     }
 
     private fun greeting(): String {

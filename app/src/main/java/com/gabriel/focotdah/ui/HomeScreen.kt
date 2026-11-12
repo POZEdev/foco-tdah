@@ -225,6 +225,8 @@ class HomeScreen(host: Host) : Screen(host) {
     private fun finish(t: Todo) {
         store.addDone(DoneEntry(t.id, System.currentTimeMillis(), t.minutes))
         if (store.activeId == t.id) store.clearActive()
+        // tarefa de uma vez só: some da lista ao ser concluída (o histórico continua)
+        if (t.once) store.saveTodos(store.todos().filter { it.id != t.id })
         host.toast("Feito. Bom trabalho.")
         host.reload()
     }

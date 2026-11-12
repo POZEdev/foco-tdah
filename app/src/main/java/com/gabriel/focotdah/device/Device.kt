@@ -11,7 +11,7 @@ import android.net.Uri
 import android.os.Build
 import com.gabriel.focotdah.R
 
-data class AppInfo(val pkg: String, val label: String)
+data class AppInfo(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable? = null)
 
 /** Tudo que fala com o Android (apps instalados, abrir app, alarme, notificação). */
 object Device {
@@ -24,7 +24,7 @@ object Device {
         for (ri in pm.queryIntentActivities(intent, 0)) {
             val pkg = ri.activityInfo.packageName
             if (pkg == ctx.packageName) continue
-            out.add(AppInfo(pkg, ri.loadLabel(pm).toString()))
+            out.add(AppInfo(pkg, ri.loadLabel(pm).toString(), try { ri.loadIcon(pm) } catch (e: Exception) { null }))
         }
         return out.sortedBy { it.label.lowercase() }
     }
@@ -38,6 +38,15 @@ object Device {
 
     fun isInstalled(ctx: Context, pkg: String): Boolean =
         ctx.packageManager.getLaunchIntentForPackage(pkg) != null
+
+    /** Abre o Obtainium, que atualiza o Foco com um toque. */
+    fun openUpdater(ctx: Context): Boolean =
+        launch(ctx, "dev.imranr.obtainium") || launch(ctx, "dev.imranr.obtainium.fdroid")
+
+    fun copyText(ctx: Context, text: String) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("Foco", text))
+    }
 
     fun openClaude(ctx: Context) {
         if (!launch(ctx, "com.anthropic.claude")) {

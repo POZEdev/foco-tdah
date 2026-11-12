@@ -40,6 +40,9 @@ object Dialogs {
                 Device.scheduleTimeUp(host.activity, app.label, minutes)
                 host.store.sessionApp = app.label
                 host.store.sessionStart = System.currentTimeMillis()
+                host.store.sessionPkg = app.pkg
+                host.store.sessionGoal = et.text.toString().trim()
+                host.store.sessionNext = next?.title
                 com.gabriel.focotdah.device.Live.show(host.activity, app.pkg, app.label, et.text.toString().trim(), minutes)
                 d.dismiss()
                 if (search) {

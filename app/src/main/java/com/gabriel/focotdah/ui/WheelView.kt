@@ -25,16 +25,26 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-class WheelItem(val label: String, val sub: String, val icon: Drawable?, val onOpen: () -> Unit)
+/** Área que não deve trocar de tela ao deslizar. */
+interface SwipeGuard {
+    fun blocks(rawX: Int, rawY: Int): Boolean
+}
+
+class WheelItem(
+    val label: String,
+    val sub: String,
+    val icon: Drawable?,
+    val onOpen: () -> Unit,
+    val onMenu: () -> Unit = {}
+)
 
 /**
  * Roda de apps: os itens ficam em um anel; ao girar no sentido horário o item do topo
  * cresce e aparece no centro, enquanto os demais ficam menores.
  */
-class WheelView(context: Context, private val ui: Ui, private val gray: Boolean) : View(context) {
+class WheelView(context: Context, private val ui: Ui, private val gray: Boolean) : View(context), SwipeGuard {
     private var items: List<WheelItem> = emptyList()
     private var pos = 0f
-    private val step = 15f
     private val d = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
@@ -74,13 +84,49 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     private var velocity = 0f
     private var lastT = 0L
     private var lastIndex = -1
+    private var longFired = false
+    private val longRun = Runnable {
+        if (!moved && items.isNotEmpty() && inCenter(downX, downY)) {
+            longFired = true
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            items[pos.roundToInt().coerceIn(0, items.size - 1)].onMenu()
+        }
+    }
 
     private var nameCache: Pair<String, StaticLayout>? = null
 
-    fun setItems(list: List<WheelItem>) {
+    /** Espaço entre os itens do anel: o bastante para os ícones não se sobreporem. */
+    private fun step(): Float {
+        val r = radius()
+        if (r <= 0f) return 15f
+        val deg = Math.toDegrees((1.25 * 44.0 * d / r)).toFloat()
+        return deg.coerceIn(14f, 32f)
+    }
+
+    fun currentIndex(): Int = pos.roundToInt()
+
+    override fun blocks(rawX: Int, rawY: Int): Boolean {
+        val loc = IntArray(2)
+        getLocationOnScreen(loc)
+        return inRing(rawX - loc[0].toFloat(), rawY - loc[1].toFloat())
+    }
+
+    private fun inRing(x: Float, y: Float): Boolean {
+        val dx = x - cx()
+        val dy = y - cy()
+        return sqrt(dx * dx + dy * dy) <= radius() + 40f * d
+    }
+
+    private fun inCenter(x: Float, y: Float): Boolean {
+        val dx = x - cx()
+        val dy = y - cy()
+        return sqrt(dx * dx + dy * dy) < radius() * 0.7f
+    }
+
+    fun setItems(list: List<WheelItem>, start: Int = 0) {
         anim?.cancel()
         items = list
-        pos = 0f
+        pos = if (list.isEmpty()) 0f else start.coerceIn(0, list.size - 1).toFloat()
         lastIndex = -1
         nameCache = null
         invalidate()
@@ -148,12 +194,14 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         val r = radius()
         c.drawCircle(cx(), cy(), r, ring)
 
-        val first = max(0, (pos - 11f).toInt())
-        val last = min(items.size - 1, (pos + 11f).toInt() + 1)
+        val st = step()
+        val maxOff = 180f / st
+        val first = max(0, (pos - maxOff).toInt())
+        val last = min(items.size - 1, (pos + maxOff).toInt() + 1)
         for (i in first..last) {
             val off = i - pos
-            if (abs(off) >= 12f) continue
-            val deg = -90.0 + off * step
+            if (abs(off) >= maxOff) continue
+            val deg = -90.0 + off * st
             val rad = Math.toRadians(deg)
             val x = cx() + (r * cos(rad)).toFloat()
             val y = cy() + (r * sin(rad)).toFloat()
@@ -188,13 +236,17 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         c.restore()
         subP.textAlign = Paint.Align.CENTER
         c.drawText(cur.sub, cx(), cy() + 6f * d + nl.second.height + 14f * d, subP)
-        c.drawText("toque para abrir", cx(), cy() + 6f * d + nl.second.height + 36f * d, subP)
+        c.drawText("toque para abrir · segure para ajustar", cx(), cy() + 6f * d + nl.second.height + 36f * d, subP)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (!inRing(e.x, e.y)) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
+                longFired = false
+                removeCallbacks(longRun)
+                postDelayed(longRun, ViewConfiguration.getLongPressTimeout().toLong())
                 anim?.cancel()
                 downX = e.x
                 downY = e.y
@@ -207,7 +259,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
             MotionEvent.ACTION_MOVE -> {
                 val dx = e.x - downX
                 val dy = e.y - downY
-                if (!moved && sqrt(dx * dx + dy * dy) > slop) moved = true
+                if (!moved && sqrt(dx * dx + dy * dy) > slop) { moved = true; removeCallbacks(longRun) }
                 if (moved) {
                     val a = angleOf(e.x, e.y)
                     var delta = a - lastAngle
@@ -217,20 +269,23 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
                     velocity = 0.6f * velocity + 0.4f * (delta / dt)
                     lastAngle = a
                     lastT = e.eventTime
-                    setPos(pos - delta / step)
+                    setPos(pos - delta / step())
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                removeCallbacks(longRun)
+                if (longFired) return true
                 if (!moved) {
                     tap(e.x, e.y)
                 } else {
-                    val target = pos - velocity * 260f / step
+                    val target = pos - velocity * 260f / step()
                     animateTo(target, 520)
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longRun)
                 animateTo(pos, 200)
                 return true
             }
@@ -241,17 +296,16 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     private fun tap(x: Float, y: Float) {
         if (items.isEmpty()) return
         val idx = pos.roundToInt().coerceIn(0, items.size - 1)
-        val dxc = x - cx()
-        val dyc = y - cy()
-        if (sqrt(dxc * dxc + dyc * dyc) < radius() * 0.7f) {
+        if (inCenter(x, y)) {
             items[idx].onOpen()
             return
         }
         val r = radius()
+        val st = step()
         for (i in items.indices) {
             val off = i - pos
             if (abs(off) >= 4f) continue
-            val rad = Math.toRadians(-90.0 + off * step)
+            val rad = Math.toRadians(-90.0 + off * st)
             val ix = cx() + (r * cos(rad)).toFloat()
             val iy = cy() + (r * sin(rad)).toFloat()
             val hit = itemSize(off) * 0.8f

@@ -26,7 +26,7 @@ object Dialogs {
             if (next != null) {
                 box.addView(ui.text("Esse tempo sai de: " + next.title, 13f, ui.faint), ui.lp(top = 6))
             }
-            val et = ui.input("Para que você vai abrir? (uma frase)")
+            val et = ui.input("Para quê? (uma frase)")
             box.addView(et, ui.lp(top = 14))
 
             var left = Rules.purposeDelaySeconds(group)
@@ -42,8 +42,9 @@ object Dialogs {
                 Device.launch(host.activity, app.pkg)
             }
 
-            val p10 = ui.pill("Abrir 10 min", accent = true) { go(10) }
-            val p20 = ui.pill("Abrir 20 min") { go(20) }
+            val short = if (Rules.needsPurpose(group, false)) 10 else 5
+            val p10 = ui.pill("Abrir " + short + " min", accent = true) { go(short) }
+            val p20 = ui.pill("Abrir " + (short * 2) + " min") { go(short * 2) }
             p10.alpha = 0.4f
             p20.alpha = 0.4f
             val r = ui.row()

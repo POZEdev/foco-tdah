@@ -56,7 +56,7 @@ class EditScreen(host: Host, private val id: String) : Screen(host) {
 
         // repetição
         form.addView(label("Repetição"), ui.lp(top = 18))
-        val names = listOf("Todo dia", "Toda semana", "Uma vez")
+        val names = listOf("Todo dia", "Semanal", "Uma vez")
         val repChips = ArrayList<Chip>()
         val repRow = ui.row()
         for (i in names.indices) {

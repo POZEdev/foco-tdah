@@ -50,5 +50,9 @@
         <receiver
             android:name=".device.TimeUpReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".device.ExtendReceiver"
+            android:exported="false" />
     </application>
 </manifest>

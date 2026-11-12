@@ -57,6 +57,20 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
 
     override fun blocks(rawX: Int, rawY: Int): Boolean = true
 
+    /** Vai direto para um grupo (usado pela faixa lateral). */
+    fun jumpTo(i: Int) {
+        if (labels.isEmpty()) return
+        anim?.cancel()
+        val w = wrap(i)
+        pos = w.toFloat()
+        lastTick = w
+        invalidate()
+        if (w != sel) {
+            sel = w
+            onPick(w)
+        }
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (88f * d).toInt())
     }
@@ -117,7 +131,8 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && abs(e.x - downX) > slop) dragging = true
                 if (dragging) {
-                    pos -= (e.x - lastX) / step()
+                    // arrastar anda o dobro do que se vê: dá para passar por vários grupos de uma vez
+                    pos -= (e.x - lastX) / (step() * 0.45f)
                     lastX = e.x
                     val t = pos.roundToInt()
                     if (t != lastTick) {

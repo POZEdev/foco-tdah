@@ -25,6 +25,9 @@ class AppsScreen(host: Host) : Screen(host) {
     companion object {
         /** Onde a lista estava, para não voltar ao topo ao mover um app de grupo. */
         var keepY = 0
+
+        /** Grupos escondidos que você pediu para ver mesmo assim (até sair do Foco). */
+        val shown = HashSet<String>()
     }
 
     override fun build(animate: Boolean): View {
@@ -195,9 +198,19 @@ class AppsScreen(host: Host) : Screen(host) {
             val hidden = Rules.isHidden(gi.base, mode, work)
             val items = matches.filter { groups.of(it.pkg).key == gi.key }
             if (items.isEmpty() && (!gi.custom || q.isNotEmpty())) continue
-            if (hidden && q.isEmpty() && items.isNotEmpty()) {
+            if (hidden && q.isEmpty() && items.isNotEmpty() && gi.key !in shown) {
                 val c = ui.card(padDp = 14)
-                c.addView(ui.text(gi.label + ": escondido no modo atual (" + items.size + ")", 13f, ui.faint))
+                val why = if (gi.base == com.gabriel.focotdah.domain.Group.WORK) "fora do horário de trabalho" else "escondido no modo foco"
+                c.addView(ui.text(gi.label + " (" + items.size + "): " + why + " · toque para ver", 13f, ui.faint))
+                ui.press(c)
+                c.setOnClickListener {
+                    shown.add(gi.key)
+                    fill(list, apps)
+                }
+                c.setOnLongClickListener {
+                    GroupDialogs.manage(host, gi) { host.reload() }
+                    true
+                }
                 list.addView(c, ui.lp(top = 10))
                 continue
             }
@@ -212,8 +225,7 @@ class AppsScreen(host: Host) : Screen(host) {
                 fill(list, apps)
             }
             head.setOnLongClickListener {
-                if (gi.custom) GroupDialogs.manage(host, gi) { host.reload() }
-                else host.toast("Grupos de fábrica não podem ser alterados.")
+                GroupDialogs.manage(host, gi) { host.reload() }
                 true
             }
             c.addView(head, ui.lp())

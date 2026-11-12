@@ -7,6 +7,7 @@ import java.time.LocalDateTime
 enum class Group(val label: String, val hint: String) {
     BANK("Bancos", "sempre liberados"),
     NAV("Navegação", "localização e transporte; sem trava, sem limite"),
+    OPEN("Sempre livres", "abrem direto, sem trava nem limite"),
     COMM("Comunicação", "aviso depois de alguns minutos"),
     WORK("Trabalho", "escondido fora do horário de trabalho"),
     TOOLS("Ferramentas", "sempre liberadas"),
@@ -50,14 +51,31 @@ object Rules {
     }
 
     fun entry(group: Group): Entry = when (group) {
-        Group.BANK, Group.NAV, Group.TOOLS, Group.MUSIC, Group.WORK -> Entry.DIRECT
+        Group.BANK, Group.NAV, Group.OPEN, Group.TOOLS, Group.MUSIC, Group.WORK -> Entry.DIRECT
         Group.COMM -> Entry.DIRECT_WITH_LIMIT
         Group.SHOP, Group.VIDEO, Group.OTHER -> Entry.PURPOSE
     }
 
     /** Pergunta o propósito? Bancos nunca; distrações sempre; os demais quando a trava geral está ligada. */
     fun needsPurpose(group: Group, purposeAll: Boolean): Boolean =
-        group != Group.BANK && group != Group.NAV && (purposeAll || group in FRICTION_GROUPS)
+        !isFree(group) && (purposeAll || group in FRICTION_GROUPS)
+
+    /** Grupos que nunca pedem propósito nem têm espera. */
+    fun isFree(group: Group): Boolean = group == Group.BANK || group == Group.NAV || group == Group.OPEN
+
+    /**
+     * Entrada considerando o limite escolhido para o app.
+     * limit: null = padrão do grupo, 0 = livre (abre direto), maior que 0 = minutos.
+     */
+    fun entryFor(group: Group, purposeAll: Boolean, limit: Int?): Entry {
+        if (limit == 0) return Entry.DIRECT
+        val e = entryFor(group, purposeAll)
+        return if (limit != null && e == Entry.DIRECT) Entry.DIRECT_WITH_LIMIT else e
+    }
+
+    /** Minutos do aviso: o limite do app, ou o padrão da comunicação. */
+    fun limitMinutes(workTime: Boolean, limit: Int?): Int =
+        if (limit != null && limit > 0) limit else commLimitMinutes(workTime)
 
     fun entryFor(group: Group, purposeAll: Boolean): Entry =
         if (needsPurpose(group, purposeAll)) Entry.PURPOSE else entry(group)
@@ -66,7 +84,7 @@ object Rules {
 
     /** Espera antes de abrir: 10 s para o que distrai, 3 s para os demais, nada para bancos. */
     fun purposeDelaySeconds(group: Group): Int = when {
-        group == Group.BANK || group == Group.NAV -> 0
+        isFree(group) -> 0
         group in FRICTION_GROUPS -> 10
         else -> 3
     }
@@ -88,6 +106,7 @@ object Rules {
     private val WORK = listOf(
         "com.microsoft.teams", "com.microsoft.office", "com.slack", "com.vw", "com.volkswagen"
     )
+    private val OPEN = listOf("dev.imranr.obtainium")
     private val NAV = listOf(
         "com.waze", "com.google.android.apps.maps", "com.ubercab", "com.app99", "br.com.easytaxi",
         "com.here.app.maps", "com.sygic", "com.tomtom"
@@ -118,6 +137,7 @@ object Rules {
         fun anyStart(list: List<String>): Boolean = list.any { p.startsWith(it) }
         return when {
             anyStart(DOORS) -> Group.OTHER
+            anyStart(OPEN) -> Group.OPEN
             anyStart(NAV) -> Group.NAV
             anyStart(BANKS) || p.contains("bank") || p.contains("banco") -> Group.BANK
             anyStart(COMM) -> Group.COMM

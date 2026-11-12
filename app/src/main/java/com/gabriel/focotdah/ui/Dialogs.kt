@@ -38,6 +38,8 @@ object Dialogs {
                     return
                 }
                 Device.scheduleTimeUp(host.activity, app.label, minutes)
+                host.store.sessionApp = app.label
+                host.store.sessionStart = System.currentTimeMillis()
                 d.dismiss()
                 Device.launch(host.activity, app.pkg)
             }

@@ -191,6 +191,15 @@ class MainActivity : Activity(), Host {
     /** Botão Início pressionado com o launcher já aberto: volta para a tela principal. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // toque no aviso discreto do Foco: abre direto a central de avisos
+        if (intent != null && intent.getStringExtra("open") == "notices") {
+            stack.clear()
+            stack.add("home")
+            stack.add("more")
+            stack.add("notices")
+            show("notices", animate = true, forward = true)
+            return
+        }
         val isHome = intent != null && intent.hasCategory(Intent.CATEGORY_HOME)
         if (isHome && stack.size > 1) {
             stack.clear()
@@ -251,6 +260,7 @@ class MainActivity : Activity(), Host {
     /** Menu flutuante de baixo, igual em todas as telas. Some com o teclado e nos formulários. */
     private fun updateDock() {
         val top = stack.lastOrNull() ?: "home"
+        com.gabriel.focotdah.device.Notif.badge(this, store.held().size)
         dock.removeAllViews()
         if (imeOpen || top.startsWith("edit:")) {
             dock.visibility = View.GONE

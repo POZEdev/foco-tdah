@@ -29,6 +29,11 @@ class Store(context: Context) {
         get() = sp.getInt("workEnd", 17)
         set(v) { sp.edit().putInt("workEnd", v).apply() }
 
+    /** Trava de propósito em todos os apps (menos bancos). Desligada = só nas distrações. */
+    var purposeAll: Boolean
+        get() = sp.getBoolean("purposeAll", true)
+        set(v) { sp.edit().putBoolean("purposeAll", v).apply() }
+
     /** Pausa do bebê vale até este instante (ms). 0 = sem pausa. */
     var babyUntil: Long
         get() = sp.getLong("babyUntil", 0L)

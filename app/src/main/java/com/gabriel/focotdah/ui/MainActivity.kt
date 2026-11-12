@@ -83,9 +83,19 @@ class MainActivity : Activity(), Host {
 
     override fun onResume() {
         super.onResume()
+        endSession()
         val top = stack.lastOrNull() ?: "home"
         // não reconstrói o formulário de edição, para não perder o que foi digitado
         if (!top.startsWith("edit:")) reload()
+    }
+
+    /** Voltou ao Foco: o app que estava em uso foi deixado, então o aviso de tempo perde o sentido. */
+    private fun endSession() {
+        val app = store.sessionApp ?: return
+        val minutes = ((System.currentTimeMillis() - store.sessionStart) / 60_000L).toInt()
+        Device.cancelTimeUp(this, app)
+        store.sessionApp = null
+        toast(app + ": " + (if (minutes < 1) "menos de 1 min" else minutes.toString() + " min") + ".")
     }
 
     /** Botão Início pressionado com o launcher já aberto: volta para a tela principal. */

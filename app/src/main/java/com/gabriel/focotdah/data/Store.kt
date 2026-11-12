@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.gabriel.focotdah.domain.Defaults
 import com.gabriel.focotdah.domain.DoneEntry
 import com.gabriel.focotdah.domain.Group
+import com.gabriel.focotdah.domain.Held
 import com.gabriel.focotdah.domain.Kind
 import com.gabriel.focotdah.domain.Mode
 import com.gabriel.focotdah.domain.Todo
@@ -292,4 +293,55 @@ class Store(context: Context) {
     }
 
     fun clearIdeas() { sp.edit().putString("ideas", "[]").apply() }
+
+    // ---------- central de avisos ----------
+    /** Central ligada (só funciona com o acesso às notificações permitido no Android). */
+    var notifCenter: Boolean
+        get() = sp.getBoolean("notifCenter", true)
+        set(v) { sp.edit().putBoolean("notifCenter", v).apply() }
+
+    /** Escolha por grupo: true = guarda, false = deixa passar, null = padrão do grupo. */
+    fun notifHold(key: String): Boolean? {
+        return try {
+            val o = JSONObject(sp.getString("notifHold", "{}") ?: "{}")
+            if (o.has(key)) o.getBoolean(key) else null
+        } catch (e: Exception) { null }
+    }
+
+    fun setNotifHold(key: String, hold: Boolean) {
+        val o = try { JSONObject(sp.getString("notifHold", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        o.put(key, hold)
+        sp.edit().putString("notifHold", o.toString()).apply()
+    }
+
+    /** Avisos guardados, do mais antigo para o mais novo. */
+    fun held(): List<Held> {
+        val out = ArrayList<Held>()
+        try {
+            val arr = JSONArray(sp.getString("held", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Held(o.getString("p"), o.optString("t"), o.optString("x"), o.getLong("m")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun saveHeld(list: List<Held>) {
+        val arr = JSONArray()
+        for (h in list) arr.put(JSONObject().put("p", h.pkg).put("t", h.title).put("x", h.text).put("m", h.ms))
+        sp.edit().putString("held", arr.toString()).apply()
+    }
+
+    fun addHeld(h: Held) {
+        val list = held()
+        val last = list.lastOrNull { it.pkg == h.pkg }
+        if (last != null && last.title == h.title && last.text == h.text) return
+        saveHeld((list + h).takeLast(80))
+    }
+
+    /** Apaga os avisos de um app (ou todos, com null). */
+    fun clearHeld(pkg: String?) {
+        saveHeld(if (pkg == null) emptyList() else held().filter { it.pkg != pkg })
+    }
 }

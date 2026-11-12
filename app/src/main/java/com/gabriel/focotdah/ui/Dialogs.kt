@@ -31,7 +31,7 @@ object Dialogs {
 
             var left = Rules.purposeDelaySeconds(group)
 
-            fun go(minutes: Int) {
+            fun go(minutes: Int, search: Boolean = false) {
                 if (left > 0) return
                 if (et.text.toString().trim().isEmpty()) {
                     host.toast("Escreva o propósito primeiro.")
@@ -41,7 +41,11 @@ object Dialogs {
                 host.store.sessionApp = app.label
                 host.store.sessionStart = System.currentTimeMillis()
                 d.dismiss()
-                Device.launch(host.activity, app.pkg)
+                if (search) {
+                    com.gabriel.focotdah.device.Links.youtubeSearch(host.activity, et.text.toString().trim())
+                } else {
+                    Device.launch(host.activity, app.pkg)
+                }
             }
 
             val short = if (limit != null && limit > 0) limit else if (Rules.needsPurpose(group, false)) 10 else 5
@@ -53,6 +57,10 @@ object Dialogs {
             r.addView(p10, ui.lp(weight = 1f, end = 8))
             r.addView(p20, ui.lp(weight = 1f))
             box.addView(r, ui.lp(top = 14))
+            if (app.pkg == "com.google.android.youtube") {
+                val ps = ui.pill("Buscar isso direto (pula o início e os Shorts)", small = true) { go(short, true) }
+                box.addView(ps, ui.lp(top = 10))
+            }
             box.addView(ui.pill("Voltar", small = true) { d.dismiss() }, ui.lp(top = 10))
 
             val tick = object : Runnable {

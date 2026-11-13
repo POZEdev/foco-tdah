@@ -29,7 +29,7 @@ data class Todo(
 )
 
 /** Registro de uma atividade concluída. */
-data class DoneEntry(val id: String, val epochMs: Long, val minutes: Int)
+data class DoneEntry(val id: String, val epochMs: Long, val minutes: Int, val title: String = "")
 
 /** Estado derivado do registro: o que já foi feito hoje, na semana e alguma vez, e o que foi remarcado. */
 data class DayState(

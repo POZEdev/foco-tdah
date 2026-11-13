@@ -121,15 +121,13 @@ object Watcher {
         Live.show(c, pkg, label, "sem objetivo (aberto por fora)", minutes)
 
         if (action == Outside.Action.PURPOSE) {
-            // trava forte: o Foco vem para a frente e cobre o app com a pergunta do objetivo
-            if (strongOn(c, store)) {
-                Cover.show(c, label, "Aberto por fora do Foco. Diga o objetivo antes de continuar.", "Dizer o objetivo", "purpose", pkg, label)
-                // com a trava visível, o Android deixa o Foco vir para a frente com a pergunta
-                handler.postDelayed({ cover(c, "purpose", pkg) }, 400)
-                return
-            }
             val mode = Rules.effectiveMode(store.mode, work, now < store.babyUntil)
             val hidden = Rules.isHidden(g, mode, work)
+            // trava forte: a tela do Foco cobre o app ali mesmo, sem pular para a tela inicial
+            if (strongOn(c, store)) {
+                Cover.showPurpose(c, pkg, label, minutes, Rules.purposeDelaySeconds(g), hidden)
+                return
+            }
             ask(c, pkg, label, minutes, hidden)
         }
     }

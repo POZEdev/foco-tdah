@@ -134,6 +134,25 @@ object Watcher {
         }
     }
 
+    /** O app que está na frente agora (pelo último evento dos últimos 10 min), ou null sem o Acesso ao uso. */
+    fun foreground(c: Context): String? {
+        if (!accessOn(c)) return null
+        return try {
+            val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val now = System.currentTimeMillis()
+            val ev = usm.queryEvents(now - 600_000, now)
+            var top: String? = null
+            var t = 0L
+            val e = UsageEvents.Event()
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                @Suppress("DEPRECATION")
+                if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && e.timeStamp >= t) { top = e.packageName; t = e.timeStamp }
+            }
+            top
+        } catch (ex: Exception) { null }
+    }
+
     /** Trava forte: ligada nas configurações e com a permissão "Aparecer por cima" dada. */
     fun strongOn(c: Context, store: Store): Boolean = store.strongLock && android.provider.Settings.canDrawOverlays(c)
 

@@ -4,23 +4,117 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.gabriel.focotdah.device.Notif
+import com.gabriel.focotdah.device.Watcher
 import com.gabriel.focotdah.domain.Mode
 
-/** Configurações: horário de trabalho, modo e atalho para definir como tela inicial. */
-class SettingsScreen(host: Host) : Screen(host) {
+/**
+ * Ajustes em quatro partes. A tela principal mostra as permissões (o que falta em âmbar) e
+ * abre Regras, Grupos e apps, Avisos e Extras, cada uma na sua tela.
+ */
+class SettingsScreen(host: Host, private val section: String = "") : Screen(host) {
+    private class Perm(val name: String, val on: Boolean, val fix: () -> Unit)
 
     override fun build(animate: Boolean): View {
         val root = ui.column()
         root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
+        val title = when (section) {
+            "regras" -> "Regras"
+            "grupos" -> "Grupos e apps"
+            "avisos" -> "Avisos"
+            "extras" -> "Extras"
+            else -> "Ajustes"
+        }
+        root.addView(ui.header(title) { host.back() }, ui.lp())
 
-        val head = ui.row()
-        head.addView(ui.pill("‹ Voltar", small = true) { host.back() }, ui.lpWrap())
-        head.addView(ui.text("  Configurações", 22f, ui.ink, true), ui.lp(weight = 1f))
-        root.addView(head, ui.lp())
+        when (section) {
+            "regras" -> rules(root)
+            "grupos" -> groups(root)
+            "avisos" -> notices(root)
+            "extras" -> extras(root)
+            else -> overview(root)
+        }
 
-        // modo
+        root.addView(ui.text("Foco Maria Flor · versão 6.7", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        if (animate) ui.appear(root)
+        val sv = ScrollView(host.activity)
+        sv.isVerticalScrollBarEnabled = false
+        sv.addView(root)
+        return sv
+    }
+
+    // ---------- tela principal ----------
+    private fun overview(root: LinearLayout) {
+        val ctx = host.activity
+        val perms = listOf(
+            Perm("Tela inicial", isHome()) { openHome() },
+            Perm("Acesso às notificações", Notif.accessOn(ctx)) { Notif.openAccess(ctx) },
+            Perm("Acesso ao uso", Watcher.accessOn(ctx)) { Watcher.openAccess(ctx) },
+            Perm("Aparecer por cima", Settings.canDrawOverlays(ctx)) { Watcher.openOverlayAccess(ctx) }
+        )
+        val card = ui.card(strong = true, padDp = 18)
+        val hr = ui.row()
+        hr.addView(ui.text("Permissões", 13f, ui.dim), ui.lp(weight = 1f))
+        hr.addView(ui.text(perms.count { it.on }.toString() + " de " + perms.size, 12f, ui.faint), ui.lpWrap())
+        card.addView(hr)
+        // o que falta aparece primeiro
+        for (p in perms.sortedBy { it.on }) {
+            val r = ui.row()
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(0, ui.dp(10), 0, ui.dp(10))
+            r.addView(ui.text(p.name, 15f, ui.ink), ui.lp(weight = 1f))
+            if (p.on) {
+                r.addView(ui.text("✓", 15f, ui.ok, true), ui.lpWrap())
+            } else {
+                r.addView(ui.text("Permitir ›", 15f, ui.warn, true), ui.lpWrap())
+                ui.press(r)
+                r.setOnClickListener { p.fix() }
+            }
+            card.addView(r)
+        }
+        root.addView(card, ui.lp(top = 16))
+
+        val parts = ui.card(padDp = 18)
+        part(parts, "Regras", "modo, trava, horário de trabalho, trava forte", "regras")
+        part(parts, "Grupos e apps", "gerenciar grupos, limites, organização padrão", "grupos")
+        part(parts, "Avisos", "o que guarda, apps e pessoas que passam", "avisos")
+        part(parts, "Extras", "botão do Claude, tempo, Bem-estar, tarefas iniciais", "extras")
+        root.addView(parts, ui.lp(top = 12))
+    }
+
+    private fun part(card: LinearLayout, name: String, hint: String, key: String) {
+        val r = ui.row()
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(0, ui.dp(12), 0, ui.dp(12))
+        val texts = ui.column()
+        texts.addView(ui.text(name, 15f, ui.ink, true))
+        texts.addView(ui.text(hint, 12f, ui.faint), ui.lp(top = 2))
+        r.addView(texts, ui.lp(weight = 1f, end = 8))
+        r.addView(ui.text("›", 20f, ui.dim), ui.lpWrap())
+        ui.press(r)
+        r.setOnClickListener { host.open("settings:" + key) }
+        card.addView(r)
+    }
+
+    private fun isHome(): Boolean = try {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val r = host.activity.packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        r?.activityInfo?.packageName == host.activity.packageName
+    } catch (e: Exception) { false }
+
+    private fun openHome() {
+        try {
+            host.activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (e: Exception) {
+            host.toast("Abra Configurações, Apps, Apps padrão, Tela inicial.")
+        }
+    }
+
+    // ---------- Regras ----------
+    private fun rules(root: LinearLayout) {
         val modeCard = ui.card(strong = true, padDp = 20)
         modeCard.addView(ui.text("Modo", 13f, ui.dim))
         val modes = listOf(Mode.AUTO, Mode.FOCUS, Mode.FREE)
@@ -38,7 +132,6 @@ class SettingsScreen(host: Host) : Screen(host) {
         modeCard.addView(ui.text("Automático: foco no horário de trabalho, livre fora dele.", 12f, ui.faint), ui.lp(top = 8))
         root.addView(modeCard, ui.lp(top = 16))
 
-        // trava de propósito
         val lock = ui.card(padDp = 20)
         lock.addView(ui.text("Trava de propósito", 13f, ui.dim))
         lock.addView(ui.text("Antes de abrir um app, escreva para quê. Bancos ficam sempre livres.", 14f, ui.ink), ui.lp(top = 8))
@@ -57,7 +150,6 @@ class SettingsScreen(host: Host) : Screen(host) {
         lock.addView(lr, ui.lp(top = 12))
         root.addView(lock, ui.lp(top = 12))
 
-        // trabalho
         val work = ui.card(padDp = 20)
         work.addView(ui.text("Horário de trabalho (dias úteis)", 13f, ui.dim))
         work.addView(stepper("Começa às", { store.workStartHour.toString() + "h" }, {
@@ -72,7 +164,39 @@ class SettingsScreen(host: Host) : Screen(host) {
         }), ui.lp(top = 10))
         root.addView(work, ui.lp(top = 12))
 
-        // lista de apps
+        // apps abertos por fora e trava forte
+        val dist = ui.card(padDp = 20)
+        dist.addView(ui.text("Apps abertos fora do Foco", 13f, ui.dim))
+        val watchOn = Watcher.accessOn(host.activity)
+        val listenerOn = Notif.accessOn(host.activity)
+        dist.addView(ui.text(
+            if (watchOn && listenerOn) "Ligado: quando um app abre sem passar pelo Foco (recentes, busca, link), as mesmas regras valem."
+            else "Precisa do Acesso ao uso e do acesso às notificações (veja Permissões em Ajustes).",
+            14f, ui.ink), ui.lp(top = 8))
+        val canCover = Settings.canDrawOverlays(host.activity)
+        dist.addView(ui.text("Trava forte", 13f, ui.dim), ui.lp(top = 16))
+        dist.addView(ui.text(
+            if (!canCover) "Desligada. Precisa da permissão Aparecer por cima."
+            else if (store.strongLock) "Ligada: distrações abertas por fora e o fim do tempo cobrem a tela com o Foco."
+            else "Pausada: só os avisos, sem cobrir a tela.",
+            14f, ui.ink), ui.lp(top = 6))
+        if (!canCover) {
+            dist.addView(ui.pill("Permitir aparecer por cima", accent = true, small = true) { Watcher.openOverlayAccess(host.activity) }, ui.lp(top = 10))
+        } else {
+            dist.addView(ui.pill(if (store.strongLock) "Pausar a trava forte" else "Ligar a trava forte", small = true) {
+                store.strongLock = !store.strongLock
+                host.reload()
+            }, ui.lp(top = 10))
+            dist.addView(ui.pill(if (store.floatOn) "Objetivo flutuante e bolinha: ligados" else "Objetivo flutuante e bolinha: desligados", small = true) {
+                store.floatOn = !store.floatOn
+                host.reload()
+            }, ui.lp(top = 10))
+        }
+        root.addView(dist, ui.lp(top = 12))
+    }
+
+    // ---------- Grupos e apps ----------
+    private fun groups(root: LinearLayout) {
         val appsCard = ui.card(padDp = 20)
         appsCard.addView(ui.text("Lista de apps", 13f, ui.dim))
         val iconNames = listOf("Ícones: coloridos", "Ícones: preto e branco", "Ícones: nenhum")
@@ -84,10 +208,14 @@ class SettingsScreen(host: Host) : Screen(host) {
             store.grouped = !store.grouped
             host.reload()
         }, ui.lp(top = 10))
-        appsCard.addView(ui.pill("Gerenciar grupos", small = true) {
+        root.addView(appsCard, ui.lp(top = 16))
+
+        val gc = ui.card(padDp = 20)
+        gc.addView(ui.text("Grupos", 13f, ui.dim))
+        gc.addView(ui.pill("Gerenciar grupos", accent = true, small = true) {
             GroupDialogs.manageAll(host) { host.reload() }
         }, ui.lp(top = 10))
-        appsCard.addView(ui.pill("Copiar grupos e limites", small = true) {
+        gc.addView(ui.pill("Copiar grupos e limites", small = true) {
             val out = org.json.JSONObject(store.exportPrefs())
             val gs = com.gabriel.focotdah.data.Groups(store)
             val glist = org.json.JSONArray()
@@ -107,39 +235,32 @@ class SettingsScreen(host: Host) : Screen(host) {
             com.gabriel.focotdah.device.Device.copyText(host.activity, out.toString(2))
             host.toast("Copiado. Cole na conversa com o Claude.")
         }, ui.lp(top = 10))
-        appsCard.addView(ui.pill("Restaurar organização padrão", small = true) {
+        gc.addView(ui.pill("Restaurar organização padrão", small = true) {
             ui.confirmDialog("Restaurar grupos?", "Os apps voltam para a organização padrão salva no app (a de 12/11) e grupos excluídos voltam. Limites e nomes continuam.", "Restaurar") {
                 store.restorePreset()
                 host.toast("Grupos restaurados.")
                 host.reload()
             }
         }, ui.lp(top = 10))
-        root.addView(appsCard, ui.lp(top = 12))
+        root.addView(gc, ui.lp(top = 12))
+    }
 
-        // tela inicial
-        val home = ui.card(padDp = 20)
-        home.addView(ui.text("Tela inicial", 13f, ui.dim))
-        home.addView(ui.text("Para usar este app no lugar da One UI, escolha \"Foco Maria Flor\" como tela inicial padrão.", 14f, ui.ink), ui.lp(top = 8))
-        home.addView(ui.pill("Abrir ajustes da tela inicial", accent = true, small = true) {
-            try {
-                host.activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-            } catch (e: Exception) {
-                host.toast("Abra Configurações, Apps, Apps padrão, Tela inicial.")
-            }
-        }, ui.lp(top = 12))
-        root.addView(home, ui.lp(top = 12))
-
-        // central de avisos
+    // ---------- Avisos ----------
+    private fun notices(root: LinearLayout) {
         val nc = ui.card(padDp = 20)
         nc.addView(ui.text("Central de avisos", 13f, ui.dim))
-        val ncOn = com.gabriel.focotdah.device.Notif.accessOn(host.activity)
-        nc.addView(ui.text(if (ncOn) "Ligada: nenhum app interrompe. Tudo fica guardado em Mais › Avisos e o Foco só mostra quantos são, sem dizer o quê. Ligações e alarmes sempre passam." else "Desligada. Com o acesso às notificações, o Foco guarda os avisos que distraem para você ver quando decidir. Nada sai do aparelho.", 14f, ui.ink), ui.lp(top = 8))
+        val ncOn = Notif.accessOn(host.activity)
+        nc.addView(ui.text(if (ncOn) "Ligada: nenhum app interrompe. Tudo fica guardado em Mais › Avisos e o Foco só mostra que há avisos, sem dizer o quê. Ligações e alarmes sempre passam." else "Desligada. Com o acesso às notificações, o Foco guarda os avisos que distraem para você ver quando decidir. Nada sai do aparelho.", 14f, ui.ink), ui.lp(top = 8))
         if (!ncOn) {
             nc.addView(ui.pill("Permitir acesso às notificações", accent = true, small = true) {
-                com.gabriel.focotdah.device.Notif.openAccess(host.activity)
+                Notif.openAccess(host.activity)
             }, ui.lp(top = 12))
         }
-        nc.addView(ui.pill("Grupos que guardam ou passam", small = true) {
+        root.addView(nc, ui.lp(top = 16))
+
+        val who = ui.card(padDp = 20)
+        who.addView(ui.text("O que passa na hora", 13f, ui.dim))
+        who.addView(ui.pill("Grupos que guardam ou passam", small = true) {
             val gs = com.gabriel.focotdah.data.Groups(store).all()
             val labels = gs.map { it.label + (if (com.gabriel.focotdah.domain.NotifPolicy.holds(it.base, store.notifHold(it.key))) " — guarda" else " — passa") }
             ui.listDialog("Toque para trocar", labels) { idx ->
@@ -151,7 +272,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         val passing = store.passApps()
         if (passing.isNotEmpty()) {
-            nc.addView(ui.pill("Apps que sempre passam · " + passing.size, small = true) {
+            who.addView(ui.pill("Apps que sempre passam · " + passing.size, small = true) {
                 val apps = com.gabriel.focotdah.device.Device.listApps(host.activity).filter { it.pkg in store.passApps() }
                 ui.listDialog("Toque para voltar a guardar", apps.map { it.label }) { idx ->
                     store.setAppPass(apps[idx].pkg, false)
@@ -161,7 +282,7 @@ class SettingsScreen(host: Host) : Screen(host) {
             }, ui.lp(top = 10))
         }
         val people = store.passPeople()
-        nc.addView(ui.pill(if (people.isEmpty()) "Pessoas que sempre passam" else "Sempre passam: " + people.joinToString(", "), small = true) {
+        who.addView(ui.pill(if (people.isEmpty()) "Pessoas que sempre passam" else "Sempre passam: " + people.joinToString(", "), small = true) {
             ui.dialog { box, d ->
                 box.addView(ui.text("Pessoas que sempre passam", 20f, ui.ink, true))
                 box.addView(ui.text("Mensagens dessas pessoas (WhatsApp e outros) aparecem na hora. Escreva o nome como aparece no aviso, separado por vírgula. Ex.: Meu Amor. Ligações já passam sempre.", 14f, ui.dim), ui.lp(top = 8))
@@ -174,9 +295,19 @@ class SettingsScreen(host: Host) : Screen(host) {
                 }, ui.lp(top = 14))
             }
         }, ui.lp(top = 10))
-        root.addView(nc, ui.lp(top = 12))
+        who.addView(ui.pill("Silenciar notificações de um app", small = true) {
+            val g = com.gabriel.focotdah.data.Groups(store)
+            val apps = com.gabriel.focotdah.device.Device.listApps(host.activity)
+                .filter { g.of(it.pkg).base in listOf(com.gabriel.focotdah.domain.Group.VIDEO, com.gabriel.focotdah.domain.Group.SHOP, com.gabriel.focotdah.domain.Group.OTHER) }
+            ui.listDialog("Qual app?", apps.map { it.label }) { idx ->
+                com.gabriel.focotdah.device.Device.openSettings(host.activity, Settings.ACTION_APP_NOTIFICATION_SETTINGS, apps[idx].pkg)
+            }
+        }, ui.lp(top = 10))
+        root.addView(who, ui.lp(top = 12))
+    }
 
-        // botão do Claude
+    // ---------- Extras ----------
+    private fun extras(root: LinearLayout) {
         val cl = ui.card(padDp = 20)
         cl.addView(ui.text("Botão do Claude", 13f, ui.dim))
         cl.addView(ui.text(if (store.claudeLink.isBlank()) "Abre uma conversa nova." else "Abre a conversa do Foco.", 14f, ui.ink), ui.lp(top = 8))
@@ -196,51 +327,11 @@ class SettingsScreen(host: Host) : Screen(host) {
                 box.addView(r, ui.lp(top = 16))
             }
         }, ui.lp(top = 10))
-        root.addView(cl, ui.lp(top = 12))
+        root.addView(cl, ui.lp(top = 16))
 
-        // distrações fora do Foco
-        val dist = ui.card(padDp = 20)
-        dist.addView(ui.text("Apps abertos fora do Foco", 13f, ui.dim))
-        val watchOn = com.gabriel.focotdah.device.Watcher.accessOn(host.activity)
-        val listenerOn = com.gabriel.focotdah.device.Notif.accessOn(host.activity)
-        dist.addView(ui.text(
-            if (watchOn && listenerOn) "Ligado: quando um app abre sem passar pelo Foco (recentes, busca, link), as mesmas regras valem: o tempo conta e, nas distrações, um aviso pede o objetivo. O Foco não fecha o app."
-            else "O Foco pode perceber apps abertos por fora (recentes, busca, link) e aplicar as mesmas regras. Precisa do Acesso ao uso e da central de avisos ligada. Não é acessibilidade.",
-            14f, ui.ink), ui.lp(top = 8))
-        if (!watchOn) {
-            dist.addView(ui.pill("Permitir acesso ao uso", accent = true, small = true) {
-                com.gabriel.focotdah.device.Watcher.openAccess(host.activity)
-            }, ui.lp(top = 12))
-        }
-        if (!listenerOn) {
-            dist.addView(ui.pill("Ligar a central de avisos", small = true) {
-                com.gabriel.focotdah.device.Notif.openAccess(host.activity)
-            }, ui.lp(top = 10))
-        }
-        // trava forte: o Foco cobre o app
-        val W = com.gabriel.focotdah.device.Watcher
-        val canCover = android.provider.Settings.canDrawOverlays(host.activity)
-        dist.addView(ui.text("Trava forte", 13f, ui.dim), ui.lp(top = 16))
-        dist.addView(ui.text(
-            if (!canCover) "Desligada. Com a permissão Aparecer por cima, o Foco cobre o app: ao abrir uma distração por fora, a pergunta do objetivo toma a tela; quando o tempo acaba, a tela do fim do tempo também."
-            else if (store.strongLock) "Ligada: distrações abertas por fora e o fim do tempo cobrem a tela com o Foco."
-            else "Pausada: só os avisos, sem cobrir a tela.",
-            14f, ui.ink), ui.lp(top = 6))
-        if (!canCover) {
-            dist.addView(ui.pill("Permitir aparecer por cima", accent = true, small = true) { W.openOverlayAccess(host.activity) }, ui.lp(top = 10))
-        } else {
-            dist.addView(ui.pill(if (store.strongLock) "Pausar a trava forte" else "Ligar a trava forte", small = true) {
-                store.strongLock = !store.strongLock
-                host.reload()
-            }, ui.lp(top = 10))
-        }
-        if (canCover) {
-            dist.addView(ui.pill(if (store.floatOn) "Objetivo flutuante e bolinha: ligados" else "Objetivo flutuante e bolinha: desligados", small = true) {
-                store.floatOn = !store.floatOn
-                host.reload()
-            }, ui.lp(top = 10))
-        }
-        dist.addView(ui.pill("Previsão do tempo: " + store.weatherCity, small = true) {
+        val more = ui.card(padDp = 20)
+        more.addView(ui.text("Outros", 13f, ui.dim))
+        more.addView(ui.pill("Previsão do tempo: " + store.weatherCity, small = true) {
             val names = com.gabriel.focotdah.domain.Weather.CITIES.map { it.name }
             ui.listDialog("Cidade da previsão", names) { i ->
                 store.weatherCity = names[i]
@@ -248,41 +339,20 @@ class SettingsScreen(host: Host) : Screen(host) {
                 host.reload()
             }
         }, ui.lp(top = 10))
-        dist.addView(ui.pill("Bem-estar digital (timers)", small = true) {
+        more.addView(ui.pill("Bem-estar digital (timers)", small = true) {
             val d = com.gabriel.focotdah.device.Device
             val ctx = host.activity
             if (!d.launch(ctx, "com.samsung.android.forest") && !d.launch(ctx, "com.google.android.apps.wellbeing")) {
                 d.openSettings(ctx, "android.settings.ALL_APPS_NOTIFICATION_SETTINGS")
             }
-        }, ui.lp(top = 12))
-        dist.addView(ui.pill("Silenciar notificações de um app", small = true) {
-            val g = com.gabriel.focotdah.data.Groups(store)
-            val apps = com.gabriel.focotdah.device.Device.listApps(host.activity)
-                .filter { g.of(it.pkg).base in listOf(com.gabriel.focotdah.domain.Group.VIDEO, com.gabriel.focotdah.domain.Group.SHOP, com.gabriel.focotdah.domain.Group.OTHER) }
-            ui.listDialog("Qual app?", apps.map { it.label }) { idx ->
-                com.gabriel.focotdah.device.Device.openSettings(host.activity, android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS, apps[idx].pkg)
-            }
         }, ui.lp(top = 10))
-        root.addView(dist, ui.lp(top = 12))
-
-        // tarefas
-        val tasks = ui.card(padDp = 20)
-        tasks.addView(ui.text("Tarefas iniciais", 13f, ui.dim))
-        tasks.addView(ui.pill("Restaurar as tarefas iniciais", small = true) {
+        more.addView(ui.pill("Restaurar as tarefas iniciais", small = true) {
             ui.confirmDialog("Restaurar tarefas?", "As tarefas voltam à lista inicial. O que você já fez continua no histórico.", "Restaurar") {
                 store.resetTodos()
                 host.toast("Tarefas restauradas.")
             }
         }, ui.lp(top = 10))
-        root.addView(tasks, ui.lp(top = 12))
-
-        root.addView(ui.text("Foco Maria Flor · versão 6.6", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
-
-        if (animate) ui.appear(root)
-        val sv = ScrollView(host.activity)
-        sv.isVerticalScrollBarEnabled = false
-        sv.addView(root)
-        return sv
+        root.addView(more, ui.lp(top = 12))
     }
 
     private fun clamp(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v

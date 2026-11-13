@@ -72,6 +72,16 @@ object Cover {
         if (pkg == "com.google.android.youtube") {
             b.secondary("Buscar isso direto (pula os Shorts)") { searchTapped = true; go(minutes) }
         }
+        // é uma ideia para depois? guarda na lâmpada e volta ao foco, sem abrir o app
+        b.secondary("É uma ideia? Guardar na lâmpada") {
+            val t = et.text.toString().trim()
+            if (t.isEmpty()) {
+                status.text = "Escreva a ideia no campo acima."
+            } else {
+                Store(ctx).addIdea(t, System.currentTimeMillis())
+                goHome(ctx, label)
+            }
+        }
         b.back(label)
         b.show(true)
         if (left > 0) {
@@ -117,6 +127,8 @@ object Cover {
         b.show(false)
     }
 
+    fun isShowing(): Boolean = view != null
+
     fun hide(c: Context) {
         val v = view ?: return
         try {
@@ -127,6 +139,7 @@ object Cover {
 
     private fun attach(ctx: Context, root: View, focusable: Boolean) {
         hide(ctx)
+        Floaters.hideAll(ctx)
         if (!android.provider.Settings.canDrawOverlays(ctx)) return
         try {
             val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager

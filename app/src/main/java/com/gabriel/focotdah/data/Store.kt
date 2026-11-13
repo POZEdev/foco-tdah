@@ -235,6 +235,29 @@ class Store(context: Context) {
         sp.edit().putString("recentGoals", o.toString()).apply()
     }
 
+    /** Quando a sessão em uso termina (ms), para a contagem do objetivo flutuante. */
+    var sessionEnd: Long
+        get() = sp.getLong("sessionEnd", 0L)
+        set(v) { sp.edit().putLong("sessionEnd", v).apply() }
+
+    /** Objetivo flutuante e bolinha de avisos por cima dos apps (precisa de "Aparecer por cima"). */
+    var floatOn: Boolean
+        get() = sp.getBoolean("floatOn", true)
+        set(v) { sp.edit().putBoolean("floatOn", v).apply() }
+
+    /** Previsão do tempo: cidade escolhida e a última resposta guardada (para não buscar toda hora). */
+    var weatherCity: String
+        get() = sp.getString("weatherCity", "Resende") ?: "Resende"
+        set(v) { sp.edit().putString("weatherCity", v).apply() }
+
+    var weatherJson: String?
+        get() = sp.getString("weatherJson", null)
+        set(v) { sp.edit().putString("weatherJson", v).apply() }
+
+    var weatherAt: Long
+        get() = sp.getLong("weatherAt", 0L)
+        set(v) { sp.edit().putLong("weatherAt", v).apply() }
+
     // ---------- fim de dia ----------
     /** Dia (epoch day) em que o dia foi fechado por último. */
     var closedDay: Long

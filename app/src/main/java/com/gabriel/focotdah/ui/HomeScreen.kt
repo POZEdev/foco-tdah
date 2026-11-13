@@ -48,13 +48,20 @@ class HomeScreen(host: Host) : Screen(host) {
 
         col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
 
-        // agora
-        col.addView(nowCard(todos, queue), ui.lp(top = 20))
+        // agora (à noite vira o fim de dia; com o dia fechado, descanso)
+        val dayKey = today.now().toLocalDate().toEpochDay()
+        val closed = store.closedDay == dayKey
+        when {
+            closed -> col.addView(restCard(queue), ui.lp(top = 20))
+            com.gabriel.focotdah.domain.EndDay.showCard(today.now().hour, false, store.laterDay == dayKey) ->
+                col.addView(endDayCard(todos), ui.lp(top = 20))
+            else -> col.addView(nowCard(todos, queue), ui.lp(top = 20))
+        }
 
         // depois
         val activeId = store.activeId
         val later = queue.filter { it.id != activeId }.let { if (activeId == null) it.drop(1) else it }.take(2)
-        if (later.isNotEmpty()) {
+        if (later.isNotEmpty() && !closed) {
             val next = ui.card()
             next.addView(ui.text("Depois", 13f, ui.dim))
             for (t in later) {
@@ -73,7 +80,7 @@ class HomeScreen(host: Host) : Screen(host) {
             waiting.filter { w -> evening.none { it.id == w.id } }.map { w ->
                 Pair(w, "depois de: " + (todos.firstOrNull { it.id == w.afterId }?.title ?: "outra tarefa"))
             }
-        if (soon.isNotEmpty()) {
+        if (soon.isNotEmpty() && !closed) {
             val more = ui.card(padDp = 16)
             more.addView(ui.text("Mais tarde", 13f, ui.dim))
             for (p in soon.take(3)) {
@@ -114,6 +121,45 @@ class HomeScreen(host: Host) : Screen(host) {
             }
         }
         return scroll
+    }
+
+    /** Cartão A do fim de dia: resumo curto e um toque para fechar (o detalhe fica na tela própria). */
+    private fun endDayCard(todos: List<Todo>): View {
+        val E = com.gabriel.focotdah.domain.EndDay
+        val day = today.now().toLocalDate()
+        val lines = E.doneOn(store.log(), todos, day, today.zone)
+        val card = ui.card(strong = true, padDp = 20)
+        card.addView(ui.text("Fim de dia", 13f, ui.dim))
+        card.addView(ui.text(E.headline(lines.size), 21f, ui.ink, true), ui.lp(top = 6))
+        for (l in lines.take(4)) {
+            val r = ui.row()
+            r.addView(ui.text("✓  " + l.title, 15f, ui.ink), ui.lp(weight = 1f))
+            r.addView(ui.text(Stats.formatMinutes(l.minutes), 12f, ui.faint), ui.lpWrap())
+            card.addView(r, ui.lp(top = 8))
+        }
+        if (lines.size > 4) card.addView(ui.text("e mais " + (lines.size - 4), 12f, ui.faint), ui.lp(top = 6))
+        val startMs = day.atStartOfDay(today.zone).toInstant().toEpochMilli()
+        val ideas = store.ideas().count { it.first >= startMs }
+        card.addView(ui.text("Tempo extra nos apps: +" + store.extraToday() + " min · " + ideas + (if (ideas == 1) " ideia guardada" else " ideias guardadas"), 12f, ui.faint), ui.lp(top = 10))
+        val r = ui.row()
+        r.addView(ui.pill("Fechar o dia", accent = true) { host.open("endday") }, ui.lp(weight = 1f, end = 8))
+        r.addView(ui.pill("Ainda não") {
+            store.laterDay = day.toEpochDay()
+            host.reload()
+        }, ui.lp(weight = 1f))
+        card.addView(r, ui.lp(top = 14))
+        return card
+    }
+
+    /** Dia fechado: descanso e com o que amanhã começa. */
+    private fun restCard(queue: List<Todo>): View {
+        val card = ui.card(strong = true, padDp = 20)
+        card.addView(ui.text("Dia fechado", 13f, ui.dim))
+        card.addView(ui.text("Bom descanso.", 21f, ui.ink, true), ui.lp(top = 6))
+        val first = store.todos().firstOrNull { t -> queue.none { it.id == t.id } && t.active && !t.once }
+        card.addView(ui.text("Amanhã o Foco mostra de novo o que vem primeiro.", 13f, ui.faint), ui.lp(top = 8))
+        card.addView(ui.pill("Ver o fim de dia", small = true) { host.open("endday") }, ui.lp(top = 12))
+        return card
     }
 
     private fun greeting(): String {

@@ -110,6 +110,21 @@ object Watcher {
         val work = Rules.isWorkTime(nowLdt, store.workStartHour, store.workEndHour)
         val minutes = if (lim != null && lim > 0) lim else if (action == Outside.Action.TIME) Rules.commLimitMinutes(work) else 10
 
+        // voltou a um app com objetivo ainda valendo (ex.: indo e voltando do WhatsApp): continua sem pedir a frase
+        val recent = if (action == Outside.Action.PURPOSE) store.recentGoal(pkg) else null
+        if (recent != null) {
+            val left = (((recent.second - now) / 60000L) + 1).toInt()
+            store.sessionApp?.let { Device.cancelTimeUp(c, it) }
+            Device.scheduleTimeUp(c, label, left)
+            store.sessionApp = label
+            store.sessionStart = now
+            store.sessionPkg = pkg
+            store.sessionGoal = recent.first
+            store.sessionNext = null
+            Live.show(c, pkg, label, recent.first, left)
+            return
+        }
+
         // começa a contar como se tivesse aberto pelo Foco
         store.sessionApp?.let { Device.cancelTimeUp(c, it) }
         Device.scheduleTimeUp(c, label, minutes)

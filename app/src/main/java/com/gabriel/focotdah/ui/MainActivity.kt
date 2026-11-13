@@ -388,7 +388,8 @@ class MainActivity : Activity(), Host {
         }
         tab("Apps", 1, "wheel")
         val n = store.held().size
-        tab(if (n > 0) "Mais " + (if (n > 99) "99+" else n.toString()) else "Mais", 2, "more")
+        // avisos guardados: só um pontinho, sem número (o número puxa a curiosidade)
+        tab(if (n > 0) "Mais •" else "Mais", 2, "more")
         dock.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -404,6 +405,7 @@ class MainActivity : Activity(), Host {
             name == "week" -> WeekScreen(this)
             name == "ideas" -> IdeasScreen(this)
             name == "settings" -> SettingsScreen(this)
+            name.startsWith("settings:") -> SettingsScreen(this, name.substring(9))
             name.startsWith("edit:") -> EditScreen(this, name.substring(5))
             else -> HomeScreen(this)
         }

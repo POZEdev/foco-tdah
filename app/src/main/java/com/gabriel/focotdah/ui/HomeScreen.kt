@@ -48,6 +48,30 @@ class HomeScreen(host: Host) : Screen(host) {
 
         col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
 
+        // tempo: uma linha com a temperatura agora e se vai chover hoje (toque atualiza)
+        val wcard = ui.card(padDp = 12)
+        val wline = ui.text("", 15f, ui.ink, true)
+        val wsub = ui.text("", 12f, ui.dim)
+        wcard.addView(wline)
+        wcard.addView(wsub, ui.lp(top = 2))
+        fun fillWeather(f: com.gabriel.focotdah.domain.Forecast?) {
+            if (f == null) {
+                wline.text = "Tempo · " + store.weatherCity
+                wsub.text = "toque para buscar a previsão"
+            } else {
+                wline.text = com.gabriel.focotdah.domain.Weather.icon(f.code) + "  " + store.weatherCity + " · " + f.temp + "° agora"
+                wsub.text = com.gabriel.focotdah.domain.Weather.summary(f, today.now().hour)
+            }
+        }
+        fillWeather(com.gabriel.focotdah.device.WeatherFetch.cached(store))
+        com.gabriel.focotdah.device.WeatherFetch.refresh(store) { fillWeather(it) }
+        ui.press(wcard)
+        wcard.setOnClickListener {
+            host.toast("Atualizando o tempo…")
+            com.gabriel.focotdah.device.WeatherFetch.refresh(store, true) { fillWeather(it) }
+        }
+        col.addView(wcard, ui.lp(top = 12))
+
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)
         val dayKey = today.now().toLocalDate().toEpochDay()
         val closed = store.closedDay == dayKey

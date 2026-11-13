@@ -44,10 +44,14 @@ object Dialogs {
                 host.store.sessionGoal = et.text.toString().trim()
                 host.store.sessionNext = next?.title
                 host.store.setRecentGoal(app.pkg, et.text.toString().trim(), System.currentTimeMillis() + minutes * 60_000L)
+                val goalText = et.text.toString().trim()
+                host.store.startGoal(com.gabriel.focotdah.domain.GoalEntry(System.currentTimeMillis(), app.pkg, app.label, goalText, minutes,
+                    source = if (goalText.startsWith("Trabalho")) "trabalho" else "foco"))
                 com.gabriel.focotdah.device.Live.show(host.activity, app.pkg, app.label, et.text.toString().trim(), minutes)
                 d.dismiss()
                 if (search) {
-                    com.gabriel.focotdah.device.Links.youtubeSearch(host.activity, et.text.toString().trim())
+                    if (app.pkg == com.gabriel.focotdah.device.Links.ML) com.gabriel.focotdah.device.Links.mlSearch(host.activity, et.text.toString().trim())
+                    else com.gabriel.focotdah.device.Links.youtubeSearch(host.activity, et.text.toString().trim())
                 } else {
                     Device.launch(host.activity, app.pkg)
                 }
@@ -74,6 +78,9 @@ object Dialogs {
                     go(wmin)
                 }
                 box.addView(pw, ui.lp(top = 10))
+            }
+            if (app.pkg == com.gabriel.focotdah.device.Links.ML) {
+                box.addView(ui.pill("Buscar isso direto no Mercado Livre", small = true) { go(short, true) }, ui.lp(top = 10))
             }
             if (app.pkg == "com.google.android.youtube") {
                 val ps = ui.pill("Buscar isso direto (pula o início e os Shorts)", small = true) { go(short, true) }

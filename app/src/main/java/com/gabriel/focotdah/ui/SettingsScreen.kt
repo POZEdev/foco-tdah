@@ -234,6 +234,20 @@ class SettingsScreen(host: Host) : Screen(host) {
                 host.reload()
             }, ui.lp(top = 10))
         }
+        if (canCover) {
+            dist.addView(ui.pill(if (store.floatOn) "Objetivo flutuante e bolinha: ligados" else "Objetivo flutuante e bolinha: desligados", small = true) {
+                store.floatOn = !store.floatOn
+                host.reload()
+            }, ui.lp(top = 10))
+        }
+        dist.addView(ui.pill("Previsão do tempo: " + store.weatherCity, small = true) {
+            val names = com.gabriel.focotdah.domain.Weather.CITIES.map { it.name }
+            ui.listDialog("Cidade da previsão", names) { i ->
+                store.weatherCity = names[i]
+                store.weatherAt = 0L
+                host.reload()
+            }
+        }, ui.lp(top = 10))
         dist.addView(ui.pill("Bem-estar digital (timers)", small = true) {
             val d = com.gabriel.focotdah.device.Device
             val ctx = host.activity
@@ -262,7 +276,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.3", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.4", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

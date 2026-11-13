@@ -136,28 +136,18 @@ class WheelScreen(host: Host) : Screen(host) {
             // roda pequena dos grupos em cima; a roda grande dos apps embaixo
             val dial = GroupDial(host.activity, ui)
             val startIdx = present.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-            // faixa à esquerda: arraste de cima para baixo para passar por todos os grupos
-            val strip = GroupStrip(host.activity, ui)
+            // a roda dos grupos dá a volta sem fim; a régua embaixo dela mostra que dá para arrastar
             dial.setLabels(present.map { it.label }, startIdx) { i ->
                 selectedKey = present[i].key
                 store.wheelGroup = present[i].key
-                strip.setCurrent(i)
                 load(false)
             }
-            strip.setGroups(present.map { it.label }, startIdx) { i -> dial.jumpTo(i) }
             dialView = dial
             root.addView(dial, ui.lp(top = 6))
-            val area = android.widget.FrameLayout(host.activity)
-            // a faixa fica colada na lateral da tela; a roda continua centralizada
-            val wl = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            wl.leftMargin = ui.dp(20)
-            area.addView(wheel, wl)
-            area.addView(strip, android.widget.FrameLayout.LayoutParams(ui.dp(40), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START))
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            wp.topMargin = ui.dp(8)
-            wp.leftMargin = -ui.dp(20)
-            root.addView(area, wp)
-            root.addView(ui.text("Arraste a faixa da esquerda para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
+            wp.topMargin = ui.dp(4)
+            root.addView(wheel, wp)
+            root.addView(ui.text("Arraste a régua para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
         }
         load(true)
 

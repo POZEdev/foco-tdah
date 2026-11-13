@@ -182,6 +182,7 @@ class MainActivity : Activity(), Host {
     override fun onResume() {
         super.onResume()
         com.gabriel.focotdah.device.Cover.hide(this)
+        com.gabriel.focotdah.device.Floaters.hideAll(this)
         endSession()
         com.gabriel.focotdah.device.EndDayAlarm.schedule(this)
         val top = stack.lastOrNull() ?: "home"
@@ -301,6 +302,30 @@ class MainActivity : Activity(), Host {
         }
     }
 
+    /**
+     * Botão do Claude: se o grupo da IA está escondido agora (modo foco no trabalho), sugere guardar
+     * a ideia na lâmpada; dá para abrir mesmo assim, passando pela pergunta do objetivo.
+     */
+    private fun openClaudeGated() {
+        val pkg = "com.anthropic.claude"
+        val g = com.gabriel.focotdah.data.Groups(store).of(pkg).base
+        val t = Today(store)
+        if (!com.gabriel.focotdah.domain.Rules.isHidden(g, t.mode(), t.work())) {
+            Device.openClaude(this, store.claudeLink)
+            return
+        }
+        ui.dialog { box, d ->
+            box.addView(ui.text("IA em pausa no foco", 20f, ui.ink, true))
+            box.addView(ui.text("Até o fim do trabalho, ideias vão para a lâmpada. Mais tarde você leva tudo de uma vez para o Claude.", 14f, ui.dim), ui.lp(top = 8))
+            box.addView(ui.pill("Guardar a ideia", accent = true) { d.dismiss(); Dialogs.idea(this) }, ui.lp(top = 16))
+            box.addView(ui.pill("Abrir mesmo assim", small = true) {
+                d.dismiss()
+                val app = Device.listApps(this).firstOrNull { it.pkg == pkg }
+                if (app != null) Dialogs.purpose(this, app, g, true, store.limit(pkg))
+            }, ui.lp(top = 10))
+        }
+    }
+
     // ---------- menu fixo ----------
     /** Menu flutuante de baixo, igual em todas as telas. Some com o teclado e nos formulários. */
     private fun updateDock() {
@@ -333,9 +358,9 @@ class MainActivity : Activity(), Host {
         if (icon != null) {
             val iv = android.widget.ImageView(this)
             iv.setImageDrawable(icon)
-            bar.addView(ui.iconButton(iv, bare = true) { Device.openClaude(this, store.claudeLink) }, ui.lp(weight = 0.8f))
+            bar.addView(ui.iconButton(iv, bare = true) { openClaudeGated() }, ui.lp(weight = 0.8f))
         } else {
-            val p = ui.pill("Claude", small = land) { Device.openClaude(this, store.claudeLink) }
+            val p = ui.pill("Claude", small = land) { openClaudeGated() }
             p.background = null
             bar.addView(p, ui.lp(weight = 1f))
         }

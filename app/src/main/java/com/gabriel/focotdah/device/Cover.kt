@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.gabriel.focotdah.data.Store
+import com.gabriel.focotdah.domain.GoalEntry
 import com.gabriel.focotdah.domain.Rules
 import com.gabriel.focotdah.domain.Timeline
 
@@ -45,7 +46,7 @@ object Cover {
     }
 
     /** O formulário do objetivo, por cima do próprio app. */
-    private fun form(ctx: Context, pkg: String, label: String, minutes: Int, delaySec: Int) {
+    private fun form(ctx: Context, pkg: String, label: String, minutes: Int, delaySec: Int, change: Boolean = false) {
         val b = Builder(ctx)
         b.title("Foco", label)
         val status = b.text(if (delaySec > 0) "Respire. Libera em " + delaySec + " s." else "Escreva o objetivo e escolha o tempo.")
@@ -66,9 +67,12 @@ object Cover {
             s.sessionPkg = pkg
             s.sessionGoal = goal
             s.setRecentGoal(pkg, goal, System.currentTimeMillis() + min * 60_000L)
+            val src = if (change) "troca" else if (goal.startsWith("Trabalho")) "trabalho" else "fora"
+            s.startGoal(GoalEntry(System.currentTimeMillis(), pkg, label, goal, min, source = src))
             Live.show(ctx, pkg, label, goal, min)
             hide(ctx)
             if (pkg == "com.google.android.youtube" && searchTapped) Links.youtubeSearch(ctx, goal)
+            if (pkg == Links.ML && searchTapped) Links.mlSearch(ctx, goal)
             searchTapped = false
         }
         val p1 = b.primary("Continuar " + minutes + " min") { go(minutes) }
@@ -87,6 +91,9 @@ object Cover {
         }
         if (pkg == "com.google.android.youtube") {
             b.secondary("Buscar isso direto (pula os Shorts)") { searchTapped = true; go(minutes) }
+        }
+        if (pkg == Links.ML) {
+            b.secondary("Buscar isso direto no Mercado Livre") { searchTapped = true; go(minutes) }
         }
         // é uma ideia para depois? guarda na lâmpada e volta ao foco, sem abrir o app
         b.secondary("É uma ideia? Guardar na lâmpada") {
@@ -123,6 +130,23 @@ object Cover {
         handler.postDelayed({
             (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(et, 0)
         }, 200)
+    }
+
+    /** Segurar o objetivo flutuante: trocar o objetivo ou encerrar o tempo deste app. */
+    fun showGoalMenu(c: Context, pkg: String, label: String) {
+        val ctx = c.applicationContext
+        val s = Store(ctx)
+        val b = Builder(ctx)
+        b.title("Objetivo", label)
+        val now = s.sessionGoal ?: ""
+        if (now.isNotBlank() && now != "aberto por fora") b.text("Agora: " + now)
+        b.primary("Trocar o objetivo") { form(ctx, pkg, label, 10, 0, true) }
+        b.secondary("Encerrar e voltar ao Foco") {
+            s.setRecentGoal(pkg, "-", 1L)
+            goHome(ctx, label)
+        }
+        b.secondary("Continuar como está") { hide(ctx) }
+        b.show(false)
     }
 
     /** O tempo acabou: estender ali mesmo ou voltar ao Foco. */

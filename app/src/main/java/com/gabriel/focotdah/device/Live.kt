@@ -73,6 +73,10 @@ object Live {
                 .setAutoCancel(true)
                 .build()
             nm.notify(what.hashCode(), n)
+            // trava forte: com a tela ligada, o Foco cobre o app com "o tempo acabou"
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            val pkg = store.sessionPkg
+            if (pkg != null && pm.isInteractive && Watcher.strongOn(ctx, store)) Watcher.cover(ctx, "timeup", pkg, what)
         } catch (e: Exception) { }
     }
 

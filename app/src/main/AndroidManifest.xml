@@ -54,5 +54,9 @@
         <receiver
             android:name=".device.ExtendReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".device.EndDayReceiver"
+            android:exported="false" />
     </application>
 </manifest>

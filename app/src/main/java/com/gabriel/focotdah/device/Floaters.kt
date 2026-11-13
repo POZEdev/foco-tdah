@@ -25,6 +25,7 @@ import kotlin.math.abs
 /**
  * Por cima dos apps de distração (nunca de bancos ou apps livres):
  * 1) o objetivo flutuante, translúcido, com o tempo que falta; um toque encolhe para só o tempo;
+ *    segurar abre "trocar o objetivo" e "encerrar";
  * 2) a bolinha da flor com o número de avisos guardados; um toque abre a central.
  * Os dois podem ser arrastados para cima e para baixo.
  */
@@ -98,7 +99,7 @@ object Floaters {
 
     /** Arrastar na vertical; um toque sem arrastar chama [onTap]. */
     @SuppressLint("ClickableViewAccessibility")
-    private fun draggable(c: Context, v: View, onMoved: (Int) -> Unit, onTap: () -> Unit) {
+    private fun draggable(c: Context, v: View, onMoved: (Int) -> Unit, onLong: (() -> Unit)? = null, onTap: () -> Unit) {
         var downY = 0f
         var startY = 0
         var moved = false
@@ -115,7 +116,10 @@ object Floaters {
                         onMoved(p.y)
                     }
                 }
-                MotionEvent.ACTION_UP -> if (!moved) onTap()
+                MotionEvent.ACTION_UP -> if (!moved) {
+                    // segurar (meio segundo) abre as opções; tocar só encolhe
+                    if (onLong != null && e.eventTime - e.downTime > 500) onLong() else onTap()
+                }
             }
             true
         }
@@ -158,7 +162,7 @@ object Floaters {
             row.addView(tt, tl)
             gt.visibility = if (compact) View.GONE else View.VISIBLE
             if (goalY < 0) goalY = dp(c, 44)
-            draggable(c, row, { goalY = it }) {
+            draggable(c, row, { goalY = it }, { Cover.showGoalMenu(c, pkg, label) }) {
                 compact = !compact
                 gt.visibility = if (compact) View.GONE else View.VISIBLE
             }

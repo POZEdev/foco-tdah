@@ -61,6 +61,7 @@ object Cover {
             s.sessionStart = System.currentTimeMillis()
             s.sessionPkg = pkg
             s.sessionGoal = goal
+            s.setRecentGoal(pkg, goal, System.currentTimeMillis() + min * 60_000L)
             Live.show(ctx, pkg, label, goal, min)
             hide(ctx)
             if (pkg == "com.google.android.youtube" && searchTapped) Links.youtubeSearch(ctx, goal)

@@ -48,6 +48,8 @@ class NotifService : NotificationListenerService() {
         if (cat == Notification.CATEGORY_CALL || cat == Notification.CATEGORY_ALARM) return
         if (packageManager.getLaunchIntentForPackage(pkg) == null) return
         val store = Store(this)
+        // guarda quando cada app avisou (para saber depois se ele foi aberto por causa do aviso)
+        store.addNotifLog(pkg, System.currentTimeMillis())
         if (!store.notifCenter) return
         if (pkg in store.passApps()) return
         // pessoas da lista de exceção (ex.: a esposa): a mensagem passa na hora

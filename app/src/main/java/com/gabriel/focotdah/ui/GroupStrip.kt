@@ -60,7 +60,7 @@ class GroupStrip(context: Context, private val ui: Ui) : View(context), SwipeGua
 
     override fun onDraw(c: Canvas) {
         if (count == 0) return
-        val x = 14f * d
+        val x = 7f * d
         c.drawLine(x, top(), x, bottom(), line)
         for (i in 0 until count) c.drawCircle(x, yOf(i), if (i == current) 6f * d else 3f * d, if (i == current) on else dot)
         if (dragging && current in labels.indices) {

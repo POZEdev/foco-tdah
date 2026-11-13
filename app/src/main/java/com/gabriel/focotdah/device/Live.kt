@@ -97,6 +97,7 @@ object Live {
         Device.cancelTimeUp(ctx, what)
         Device.scheduleTimeUp(ctx, what, 5)
         store.addExtra(5)
+        store.addGoalExtra(5)
         val pkg = store.sessionPkg
         if (pkg != null) {
             store.setRecentGoal(pkg, store.sessionGoal ?: "", System.currentTimeMillis() + 5 * 60_000L)

@@ -574,6 +574,11 @@ class Store(context: Context) {
 
     fun setUsageDay(day: Long, json: String) { sp.edit().putString("usage" + day, json).apply() }
 
+    /** Dicas de gesto: aparecem nas primeiras vezes e depois somem. */
+    fun hintCount(key: String): Int = sp.getInt("hint_" + key, 0)
+
+    fun bumpHint(key: String) { sp.edit().putInt("hint_" + key, hintCount(key) + 1).apply() }
+
     /** Dia em que o aviso "qual é a principal de hoje?" já apareceu. */
     var mainAskDay: Long
         get() = sp.getLong("mainAskDay", -1L)

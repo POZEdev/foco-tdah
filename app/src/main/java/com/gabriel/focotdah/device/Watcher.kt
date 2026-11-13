@@ -1,0 +1,160 @@
+package com.gabriel.focotdah.device
+
+import android.app.AppOpsManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import com.gabriel.focotdah.R
+import com.gabriel.focotdah.data.Groups
+import com.gabriel.focotdah.data.Store
+import com.gabriel.focotdah.domain.Entry
+import com.gabriel.focotdah.domain.Outside
+import com.gabriel.focotdah.domain.Rules
+import java.time.LocalDateTime
+
+/**
+ * Percebe quando um app é aberto sem passar pelo Foco (pelos recentes, pela busca, por um link)
+ * e aplica as mesmas regras: livre não faz nada, com limite começa a contar, com propósito pede o objetivo.
+ * Roda dentro da central de avisos (que o Android já mantém viva) e só com a tela ligada.
+ * Precisa do "Acesso ao uso". Não fecha o app: avisa e conta o tempo.
+ */
+object Watcher {
+    private const val ID = 4545
+    private val handler = Handler(Looper.getMainLooper())
+    private var ctx: Context? = null
+    private var lastPkg: String? = null
+    private var lastCheck = 0L
+    private val IGNORE = setOf("com.sec.android.app.launcher", "com.android.systemui", "com.android.settings")
+
+    private val loop = object : Runnable {
+        override fun run() {
+            val c = ctx ?: return
+            try { tick(c) } catch (e: Exception) { }
+            handler.postDelayed(this, 2500)
+        }
+    }
+
+    fun start(c: Context) {
+        ctx = c.applicationContext
+        lastCheck = System.currentTimeMillis()
+        handler.removeCallbacks(loop)
+        handler.post(loop)
+    }
+
+    fun stop() {
+        handler.removeCallbacks(loop)
+        ctx = null
+    }
+
+    fun accessOn(c: Context): Boolean {
+        return try {
+            val ops = c.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) { false }
+    }
+
+    fun openAccess(c: Context) {
+        Device.openSettings(c, android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    }
+
+    private fun tick(c: Context) {
+        val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!pm.isInteractive || !accessOn(c)) {
+            lastCheck = System.currentTimeMillis()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = usm.queryEvents(lastCheck - 1000, now)
+        lastCheck = now
+        var top: String? = null
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            @Suppress("DEPRECATION")
+            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) top = e.packageName
+        }
+        val pkg = top ?: return
+        if (pkg == lastPkg) return
+        lastPkg = pkg
+        if (pkg == c.packageName || pkg in IGNORE) return
+        if (c.packageManager.getLaunchIntentForPackage(pkg) == null) return
+
+        val store = Store(c)
+        // aberto pelo Foco (a sessão já é dele): nada a fazer
+        if (store.sessionPkg == pkg && store.sessionApp != null) return
+
+        val g = Groups(store).of(pkg).base
+        val lim = store.limit(pkg)
+        val action = Outside.action(Rules.entryFor(g, store.purposeAll, lim))
+        if (action == Outside.Action.NONE) return
+
+        val label = try {
+            c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (ex: Exception) { pkg }
+        val nowLdt = LocalDateTime.now()
+        val work = Rules.isWorkTime(nowLdt, store.workStartHour, store.workEndHour)
+        val minutes = if (lim != null && lim > 0) lim else if (action == Outside.Action.TIME) Rules.commLimitMinutes(work) else 10
+
+        // começa a contar como se tivesse aberto pelo Foco
+        store.sessionApp?.let { Device.cancelTimeUp(c, it) }
+        Device.scheduleTimeUp(c, label, minutes)
+        store.sessionApp = label
+        store.sessionStart = now
+        store.sessionPkg = pkg
+        store.sessionGoal = "aberto por fora"
+        store.sessionNext = null
+        Live.show(c, pkg, label, "sem objetivo (aberto por fora)", minutes)
+
+        if (action == Outside.Action.PURPOSE) {
+            val mode = Rules.effectiveMode(store.mode, work, now < store.babyUntil)
+            val hidden = Rules.isHidden(g, mode, work)
+            ask(c, pkg, label, minutes, hidden)
+        }
+    }
+
+    /** Aviso por cima: diga o objetivo (abre a pergunta no Foco) ou volte ao Foco. */
+    private fun ask(c: Context, pkg: String, label: String, minutes: Int, hidden: Boolean) {
+        try {
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = NotificationChannel("porfora", "Aberto por fora do Foco", NotificationManager.IMPORTANCE_HIGH)
+            ch.setSound(null, null)
+            nm.createNotificationChannel(ch)
+            val ask = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+                .putExtra("open", "purpose").putExtra("pkg", pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val piAsk = PendingIntent.getActivity(c, 11, ask, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val home = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val piHome = PendingIntent.getActivity(c, 12, home, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val text = (if (hidden) "Você está em modo foco. " else "") + "Diga o objetivo. O tempo já está contando: " + minutes + " min."
+            val n = Notification.Builder(c, "porfora")
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(label + " aberto por fora do Foco")
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(piAsk)
+                .addAction(Notification.Action.Builder(null, "Dizer o objetivo", piAsk).build())
+                .addAction(Notification.Action.Builder(null, "Voltar ao Foco", piHome).build())
+                .setAutoCancel(true)
+                .build()
+            nm.notify(ID, n)
+        } catch (e: Exception) { }
+    }
+
+    fun dismissAsk(c: Context) {
+        try { (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (e: Exception) { }
+    }
+
+    /** Voltou ao Foco: o próximo app aberto por fora conta de novo. */
+    fun reset() { lastPkg = null }
+}

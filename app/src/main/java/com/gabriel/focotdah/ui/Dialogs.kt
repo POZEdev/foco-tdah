@@ -43,6 +43,7 @@ object Dialogs {
                 host.store.sessionPkg = app.pkg
                 host.store.sessionGoal = et.text.toString().trim()
                 host.store.sessionNext = next?.title
+                host.store.setRecentGoal(app.pkg, et.text.toString().trim(), System.currentTimeMillis() + minutes * 60_000L)
                 com.gabriel.focotdah.device.Live.show(host.activity, app.pkg, app.label, et.text.toString().trim(), minutes)
                 d.dismiss()
                 if (search) {

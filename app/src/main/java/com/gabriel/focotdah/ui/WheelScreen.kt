@@ -147,7 +147,11 @@ class WheelScreen(host: Host) : Screen(host) {
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(4)
             root.addView(wheel, wp)
-            root.addView(ui.text("Arraste a régua para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
+            // dica de gesto: só nas primeiras vezes, depois some e libera espaço
+            if (store.hintCount("wheel") < 5) {
+                store.bumpHint("wheel")
+                root.addView(ui.text("Arraste a régua para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
+            }
         }
         load(true)
 

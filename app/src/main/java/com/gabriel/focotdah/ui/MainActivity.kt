@@ -192,6 +192,7 @@ class MainActivity : Activity(), Host {
 
     /** Voltou ao Foco: o app que estava em uso foi deixado, então o aviso de tempo perde o sentido. */
     private fun endSession() {
+        store.closeGoal(System.currentTimeMillis())
         val app = store.sessionApp ?: return
         val minutes = ((System.currentTimeMillis() - store.sessionStart) / 60_000L).toInt()
         Device.cancelTimeUp(this, app)
@@ -273,7 +274,26 @@ class MainActivity : Activity(), Host {
     }
 
     override fun reload() {
+        // ao mudar algo, a tela é refeita no mesmo lugar (não volta para o topo)
+        val ys = ArrayList<Int>()
+        currentView?.let { collectScroll(it, ys) }
         show(stack[stack.size - 1], animate = false, forward = true)
+        val v = currentView ?: return
+        if (ys.isEmpty() || ys.all { it == 0 }) return
+        v.post { restoreScroll(v, ys, intArrayOf(0)) }
+    }
+
+    private fun collectScroll(v: android.view.View, out: ArrayList<Int>) {
+        if (v is android.widget.ScrollView) out.add(v.scrollY)
+        if (v is ViewGroup) for (k in 0 until v.childCount) collectScroll(v.getChildAt(k), out)
+    }
+
+    private fun restoreScroll(v: android.view.View, ys: List<Int>, idx: IntArray) {
+        if (v is android.widget.ScrollView && idx[0] < ys.size) {
+            v.scrollTo(0, ys[idx[0]])
+            idx[0] += 1
+        }
+        if (v is ViewGroup) for (k in 0 until v.childCount) restoreScroll(v.getChildAt(k), ys, idx)
     }
 
     override fun toast(message: String) {
@@ -353,7 +373,9 @@ class MainActivity : Activity(), Host {
             bar.addView(p, ui.lp(weight = 1f))
         }
         tab("Hoje", 0, "home")
-        bar.addView(ui.iconButton(ui.bulb(), bare = true) { Dialogs.idea(this) }, ui.lp(weight = 0.8f))
+        bar.addView(ui.iconButton(ui.bulb(), bare = true) {
+            if ((stack.lastOrNull() ?: "home") != "ideas") open("ideas")
+        }, ui.lp(weight = 0.8f))
         val icon = Device.appIcon(this, "com.anthropic.claude")
         if (icon != null) {
             val iv = android.widget.ImageView(this)
@@ -380,6 +402,7 @@ class MainActivity : Activity(), Host {
             name == "wheel" -> WheelScreen(this)
             name == "tasks" -> TasksScreen(this)
             name == "week" -> WeekScreen(this)
+            name == "ideas" -> IdeasScreen(this)
             name == "settings" -> SettingsScreen(this)
             name.startsWith("edit:") -> EditScreen(this, name.substring(5))
             else -> HomeScreen(this)

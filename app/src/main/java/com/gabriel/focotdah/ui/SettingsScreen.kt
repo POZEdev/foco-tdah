@@ -160,6 +160,20 @@ class SettingsScreen(host: Host) : Screen(host) {
                 }
             }, ui.lp(top = 10))
         }
+        val people = store.passPeople()
+        nc.addView(ui.pill(if (people.isEmpty()) "Pessoas que sempre passam" else "Sempre passam: " + people.joinToString(", "), small = true) {
+            ui.dialog { box, d ->
+                box.addView(ui.text("Pessoas que sempre passam", 20f, ui.ink, true))
+                box.addView(ui.text("Mensagens dessas pessoas (WhatsApp e outros) aparecem na hora. Escreva o nome como aparece no aviso, separado por vírgula. Ex.: Meu Amor. Ligações já passam sempre.", 14f, ui.dim), ui.lp(top = 8))
+                var typed = store.passPeople().joinToString(", ")
+                box.addView(ui.input("Meu Amor, Vovó", typed) { typed = it }, ui.lp(top = 12))
+                box.addView(ui.pill("Salvar", accent = true) {
+                    store.setPassPeople(typed)
+                    d.dismiss()
+                    host.reload()
+                }, ui.lp(top = 14))
+            }
+        }, ui.lp(top = 10))
         root.addView(nc, ui.lp(top = 12))
 
         // botão do Claude
@@ -248,7 +262,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.2", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.3", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

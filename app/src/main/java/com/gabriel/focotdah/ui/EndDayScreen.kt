@@ -53,7 +53,7 @@ class EndDayScreen(host: Host) : Screen(host) {
                 r.addView(ui.text(t.title, 15f, ui.ink), ui.lp(weight = 1f))
                 lateinit var p: android.widget.TextView
                 p = ui.pill("amanhã", small = true) {
-                    val next = if (choice[t.id] == Postpone.TOMORROW) Postpone.OTHER else Postpone.TOMORROW
+                    val next = if (choice[t.id] == Postpone.TOMORROW) Postpone.OTHER_DAY else Postpone.TOMORROW
                     choice[t.id] = next
                     p.text = if (next == Postpone.TOMORROW) "amanhã" else "outro dia"
                 }

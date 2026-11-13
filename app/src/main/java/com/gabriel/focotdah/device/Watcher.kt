@@ -74,14 +74,19 @@ object Watcher {
         }
         val now = System.currentTimeMillis()
         val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(lastCheck - 1000, now)
+        // olha os últimos 20 s (os eventos às vezes chegam atrasados) e fica com o app que veio por último para a frente
+        val events = usm.queryEvents(now - 20_000, now)
         lastCheck = now
         var top: String? = null
+        var topTime = 0L
         val e = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             @Suppress("DEPRECATION")
-            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) top = e.packageName
+            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && e.timeStamp >= topTime) {
+                top = e.packageName
+                topTime = e.timeStamp
+            }
         }
         val pkg = top ?: return
         if (pkg == lastPkg) return
@@ -118,7 +123,9 @@ object Watcher {
         if (action == Outside.Action.PURPOSE) {
             // trava forte: o Foco vem para a frente e cobre o app com a pergunta do objetivo
             if (strongOn(c, store)) {
-                cover(c, "purpose", pkg)
+                Cover.show(c, label, "Aberto por fora do Foco. Diga o objetivo antes de continuar.", "Dizer o objetivo", "purpose", pkg, label)
+                // com a trava visível, o Android deixa o Foco vir para a frente com a pergunta
+                handler.postDelayed({ cover(c, "purpose", pkg) }, 400)
                 return
             }
             val mode = Rules.effectiveMode(store.mode, work, now < store.babyUntil)

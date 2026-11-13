@@ -203,6 +203,23 @@ class SettingsScreen(host: Host) : Screen(host) {
                 com.gabriel.focotdah.device.Notif.openAccess(host.activity)
             }, ui.lp(top = 10))
         }
+        // trava forte: o Foco cobre o app
+        val W = com.gabriel.focotdah.device.Watcher
+        val canCover = android.provider.Settings.canDrawOverlays(host.activity)
+        dist.addView(ui.text("Trava forte", 13f, ui.dim), ui.lp(top = 16))
+        dist.addView(ui.text(
+            if (!canCover) "Desligada. Com a permissão Aparecer por cima, o Foco cobre o app: ao abrir uma distração por fora, a pergunta do objetivo toma a tela; quando o tempo acaba, a tela do fim do tempo também."
+            else if (store.strongLock) "Ligada: distrações abertas por fora e o fim do tempo cobrem a tela com o Foco."
+            else "Pausada: só os avisos, sem cobrir a tela.",
+            14f, ui.ink), ui.lp(top = 6))
+        if (!canCover) {
+            dist.addView(ui.pill("Permitir aparecer por cima", accent = true, small = true) { W.openOverlayAccess(host.activity) }, ui.lp(top = 10))
+        } else {
+            dist.addView(ui.pill(if (store.strongLock) "Pausar a trava forte" else "Ligar a trava forte", small = true) {
+                store.strongLock = !store.strongLock
+                host.reload()
+            }, ui.lp(top = 10))
+        }
         dist.addView(ui.pill("Bem-estar digital (timers)", small = true) {
             val d = com.gabriel.focotdah.device.Device
             val ctx = host.activity
@@ -231,7 +248,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 5.9", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.0", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

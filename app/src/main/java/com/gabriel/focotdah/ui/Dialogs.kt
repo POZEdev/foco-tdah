@@ -85,6 +85,37 @@ object Dialogs {
         }
     }
 
+    /**
+     * Trava forte do fim do tempo: o Foco cobre o app. Voltar fica no Foco; "+5 min" estende,
+     * mostra de onde o tempo sai e volta para o app.
+     */
+    fun timeUp(host: Host, pkg: String, label: String) {
+        val ui = host.ui
+        val s = host.store
+        val goal = s.sessionGoal ?: ""
+        val next = s.sessionNext
+        ui.dialog { box, d ->
+            box.addView(ui.text("O tempo acabou", 13f, ui.dim))
+            box.addView(ui.text(label, 22f, ui.ink, true), ui.lp(top = 4))
+            if (goal.isNotBlank() && goal != "aberto por fora") box.addView(ui.text("Objetivo: " + goal, 14f, ui.dim), ui.lp(top = 8))
+            box.addView(ui.text(if (next.isNullOrBlank()) "Sem culpa: volte quando terminar." else "Estender tira tempo de: " + next, 13f, ui.faint), ui.lp(top = 6))
+            val r = ui.row()
+            r.addView(ui.pill("Voltar ao Foco", accent = true) {
+                d.dismiss()
+                com.gabriel.focotdah.device.Device.cancelTimeUp(host.activity, label)
+            }, ui.lp(weight = 1.2f, end = 8))
+            r.addView(ui.pill("+5 min") {
+                d.dismiss()
+                s.sessionApp = label
+                s.sessionStart = System.currentTimeMillis()
+                s.sessionPkg = pkg
+                com.gabriel.focotdah.device.Live.extend(host.activity, label)
+                Device.launch(host.activity, pkg)
+            }, ui.lp(weight = 1f))
+            box.addView(r, ui.lp(top = 16))
+        }
+    }
+
     /** Captura rápida de ideia: só guarda e devolve ao foco. */
     fun idea(host: Host) {
         val ui = host.ui

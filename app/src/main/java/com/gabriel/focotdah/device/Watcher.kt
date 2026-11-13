@@ -74,6 +74,7 @@ object Watcher {
             return
         }
         val now = System.currentTimeMillis()
+        morning(c)
         val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         // olha os últimos 20 s (os eventos às vezes chegam atrasados) e fica com o app que veio por último para a frente
         val events = usm.queryEvents(now - 20_000, now)
@@ -155,6 +156,31 @@ object Watcher {
             }
             ask(c, pkg, label, minutes, hidden)
         }
+    }
+
+    /** No expediente, se a principal do dia ainda não foi escolhida: um aviso, uma vez por dia. */
+    private fun morning(c: Context) {
+        val s = Store(c)
+        val nowLdt = LocalDateTime.now()
+        if (!Rules.isWorkTime(nowLdt, s.workStartHour, s.workEndHour)) return
+        val day = nowLdt.toLocalDate().toEpochDay()
+        if (s.mainAskDay == day || s.mainWorkToday(day) != null) return
+        s.mainAskDay = day
+        try {
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(NotificationChannel("principal", "Atividade principal do dia", NotificationManager.IMPORTANCE_DEFAULT))
+            val i = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val pi = PendingIntent.getActivity(c, 21, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n = Notification.Builder(c, "principal")
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("Qual é a principal de hoje?")
+                .setContentText("Uma só. Toque para escolher no Foco.")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(4646, n)
+        } catch (e: Exception) { }
     }
 
     /** O app que está na frente agora (pelo último evento dos últimos 10 min), ou null sem o Acesso ao uso. */

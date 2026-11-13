@@ -30,8 +30,7 @@ import java.util.Locale
 class WeekScreen(host: Host) : Screen(host) {
     private val today = Today(store)
     private val br = Locale("pt", "BR")
-    private val blue = 0xFF7A8DB8.toInt()
-    private val green = 0xFF9FE0B8.toInt()
+    private val blue = ui.data
 
     companion object {
         var tab = 0
@@ -43,10 +42,7 @@ class WeekScreen(host: Host) : Screen(host) {
         val root = ui.column()
         root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
 
-        val head = ui.row()
-        head.addView(ui.pill("‹ Voltar", small = true) { host.back() }, ui.lpWrap())
-        head.addView(ui.text("  Semana e mês", 22f, ui.ink, true), ui.lp(weight = 1f))
-        root.addView(head, ui.lp())
+        root.addView(ui.header("Semana e mês") { host.back() }, ui.lp())
 
         val tabs = ui.row()
         val names = listOf("Feito", "Horários", "Apps", "Objetivos")
@@ -295,10 +291,10 @@ class WeekScreen(host: Host) : Screen(host) {
     }
 
     private fun tag(s: String, kind: Int): View {
-        val t = ui.text(s, 11f, if (kind == 1) green else if (kind == 2) ui.accent else ui.dim)
+        val t = ui.text(s, 11f, if (kind == 1) ui.ok else if (kind == 2) ui.warn else ui.dim)
         val g = GradientDrawable()
         g.cornerRadius = ui.dp(10).toFloat()
-        g.setColor(if (kind == 1) 0x2E8CDCAA else if (kind == 2) 0x33F5A9C8 else 0x1FFFFFFF)
+        g.setColor(if (kind == 1) 0x2E8CDCAA else if (kind == 2) 0x26F3C27A else 0x1FFFFFFF)
         t.background = g
         t.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3))
         return t
@@ -334,9 +330,13 @@ class WeekScreen(host: Host) : Screen(host) {
         r.addView(next, ui.lpWrap())
         card.addView(r)
         card.addView(chart(values, selIndex()), ui.lp(top = 12))
-        val hint = ui.text("toque num dia", 11f, ui.faint)
-        hint.gravity = Gravity.CENTER
-        card.addView(hint, ui.lp(top = 6))
+        // dica de gesto: só nas primeiras vezes
+        if (store.hintCount("week") < 5) {
+            store.bumpHint("week")
+            val hint = ui.text("toque num dia", 11f, ui.faint)
+            hint.gravity = Gravity.CENTER
+            card.addView(hint, ui.lp(top = 6))
+        }
         col.addView(card, ui.lp(top = 10))
     }
 

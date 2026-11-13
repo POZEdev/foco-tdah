@@ -296,6 +296,23 @@ class Store(context: Context) {
         get() = sp.getLong("babyUntil", 0L)
         set(v) { sp.edit().putLong("babyUntil", v).apply() }
 
+    /** Atividade principal do trabalho (vale só no dia guardado em mainWorkDay). */
+    var mainWork: String
+        get() = sp.getString("mainWork", "") ?: ""
+        set(v) { sp.edit().putString("mainWork", v).apply() }
+
+    var mainWorkDay: Long
+        get() = sp.getLong("mainWorkDay", -1L)
+        set(v) { sp.edit().putLong("mainWorkDay", v).apply() }
+
+    /** Dia (epoch day) em que a principal foi marcada como feita. */
+    var mainWorkDone: Long
+        get() = sp.getLong("mainWorkDone", -1L)
+        set(v) { sp.edit().putLong("mainWorkDone", v).apply() }
+
+    /** A principal de hoje, ou null se ainda não foi escolhida hoje. */
+    fun mainWorkToday(day: Long): String? = if (mainWorkDay == day && mainWork.isNotBlank()) mainWork else null
+
     /** Atividade em andamento (começada com o botão Começar) e quando o tempo acaba. */
     var activeId: String?
         get() = sp.getString("activeId", null)

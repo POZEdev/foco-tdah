@@ -101,6 +101,10 @@ class WeekScreen(host: Host) : Screen(host) {
                 if (n > 0) sb.append("- " + t.title + " ×" + n + "\n")
             }
             for (i in store.ideas().takeLast(10)) sb.append("Ideia: " + i.second + "\n")
+            val since = day.toEpochDay() - 6
+            for ((k, v) in store.dayNotes().toSortedMap()) {
+                if (k >= since) sb.append("Dia " + LocalDate.ofEpochDay(k).dayOfMonth + ": " + v + "\n")
+            }
             if (mv.isNotEmpty()) sb.append(mv + "\n")
             Device.copyText(host.activity, sb.toString())
             host.toast("Copiado. Cole na conversa com o Claude.")

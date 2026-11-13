@@ -62,6 +62,19 @@ object Dialogs {
             r.addView(p10, ui.lp(weight = 1f, end = 8))
             r.addView(p20, ui.lp(weight = 1f))
             box.addView(r, ui.lp(top = 14))
+            // no expediente: um toque para "Trabalho: <principal>", com tempo maior
+            val tdy = Today(host.store)
+            if (tdy.work()) {
+                val wmin = com.gabriel.focotdah.domain.Timeline.WORK_GOAL_MINUTES
+                val main = host.store.mainWorkToday(tdy.now().toLocalDate().toEpochDay())
+                val pw = ui.pill(if (main != null) "Trabalho: " + main + " · " + wmin + " min" else "É trabalho · " + wmin + " min", small = true) {
+                    val cur = et.text.toString().trim()
+                    if (main != null) et.setText("Trabalho: " + main)
+                    else if (cur.isNotEmpty() && !cur.startsWith("Trabalho")) et.setText("Trabalho: " + cur)
+                    go(wmin)
+                }
+                box.addView(pw, ui.lp(top = 10))
+            }
             if (app.pkg == "com.google.android.youtube") {
                 val ps = ui.pill("Buscar isso direto (pula o início e os Shorts)", small = true) { go(short, true) }
                 box.addView(ps, ui.lp(top = 10))

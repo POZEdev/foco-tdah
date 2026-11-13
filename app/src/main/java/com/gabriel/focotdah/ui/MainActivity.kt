@@ -182,6 +182,7 @@ class MainActivity : Activity(), Host {
     override fun onResume() {
         super.onResume()
         endSession()
+        com.gabriel.focotdah.device.EndDayAlarm.schedule(this)
         val top = stack.lastOrNull() ?: "home"
         // não reconstrói o formulário de edição, para não perder o que foi digitado
         if (!top.startsWith("edit:")) reload()
@@ -200,6 +201,14 @@ class MainActivity : Activity(), Host {
     /** Botão Início pressionado com o launcher já aberto: volta para a tela principal. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // toque no aviso de fim de dia: abre a tela de fim de dia
+        if (intent != null && intent.getStringExtra("open") == "endday") {
+            stack.clear()
+            stack.add("home")
+            stack.add("endday")
+            show("endday", animate = true, forward = true)
+            return
+        }
         // toque no aviso discreto do Foco: abre direto a central de avisos
         if (intent != null && intent.getStringExtra("open") == "notices") {
             stack.clear()
@@ -315,6 +324,7 @@ class MainActivity : Activity(), Host {
             name == "apps" -> AppsScreen(this)
             name == "more" -> MoreScreen(this)
             name == "notices" -> NoticesScreen(this)
+            name == "endday" -> EndDayScreen(this)
             name == "wheel" -> WheelScreen(this)
             name == "tasks" -> TasksScreen(this)
             name == "week" -> WeekScreen(this)

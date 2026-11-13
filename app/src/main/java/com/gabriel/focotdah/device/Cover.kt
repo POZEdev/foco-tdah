@@ -18,6 +18,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.gabriel.focotdah.data.Store
+import com.gabriel.focotdah.domain.Rules
+import com.gabriel.focotdah.domain.Timeline
 
 /**
  * Trava por cima do app (só sobre distrações, nunca sobre bancos). Você continua no app:
@@ -32,6 +34,8 @@ object Cover {
     /** App de distração aberto por fora: primeiro o aviso, depois (se quiser) o objetivo ali mesmo. */
     fun showPurpose(c: Context, pkg: String, label: String, minutes: Int, delaySec: Int, hidden: Boolean) {
         val ctx = c.applicationContext
+        // pausa do bebê: tudo liberado, sem trava
+        if (System.currentTimeMillis() < Store(ctx).babyUntil) return
         val b = Builder(ctx)
         b.title("Foco", label)
         b.text((if (hidden) "Você está em modo foco. " else "") + "Aberto por fora do Foco. Diga o objetivo antes de continuar.")
@@ -69,6 +73,18 @@ object Cover {
         }
         val p1 = b.primary("Continuar " + minutes + " min") { go(minutes) }
         val p2 = b.secondary("Continuar " + (minutes * 2) + " min") { go(minutes * 2) }
+        // no expediente: um toque para "Trabalho: <principal>", com tempo maior
+        val s0 = Store(ctx)
+        if (Rules.isWorkTime(java.time.LocalDateTime.now(), s0.workStartHour, s0.workEndHour)) {
+            val wmin = Timeline.WORK_GOAL_MINUTES
+            val main = s0.mainWorkToday(java.time.LocalDate.now().toEpochDay())
+            b.secondary(if (main != null) "Trabalho: " + main + " · " + wmin + " min" else "É trabalho · " + wmin + " min") {
+                val cur = et.text.toString().trim()
+                if (main != null) et.setText("Trabalho: " + main)
+                else if (cur.isNotEmpty() && !cur.startsWith("Trabalho")) et.setText("Trabalho: " + cur)
+                go(wmin)
+            }
+        }
         if (pkg == "com.google.android.youtube") {
             b.secondary("Buscar isso direto (pula os Shorts)") { searchTapped = true; go(minutes) }
         }
@@ -112,6 +128,7 @@ object Cover {
     /** O tempo acabou: estender ali mesmo ou voltar ao Foco. */
     fun showTimeUp(c: Context, pkg: String, label: String, goal: String, next: String?) {
         val ctx = c.applicationContext
+        if (System.currentTimeMillis() < Store(ctx).babyUntil) return
         val b = Builder(ctx)
         b.title("O tempo acabou", label)
         if (goal.isNotBlank() && goal != "aberto por fora") b.text("Objetivo: " + goal)

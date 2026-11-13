@@ -76,7 +76,10 @@ object Live {
             // trava forte: com a tela ligada, o Foco cobre o app com "o tempo acabou"
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             val pkg = store.sessionPkg
-            if (pkg != null && pm.isInteractive && Watcher.strongOn(ctx, store)) Watcher.cover(ctx, "timeup", pkg, what)
+            if (pkg != null && pm.isInteractive && Watcher.strongOn(ctx, store)) {
+                Cover.show(ctx, what, "O tempo acabou." + (if (next.isNullOrBlank()) "" else " Estender tira tempo de: " + next + "."), "+5 min ou voltar", "timeup", pkg, what)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Watcher.cover(ctx, "timeup", pkg, what) }, 400)
+            }
         } catch (e: Exception) { }
     }
 

@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- previsão do tempo (Open-Meteo) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- perceber apps abertos por fora do Foco (o usuário libera em "Acesso ao uso") -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- trava forte: deixa o Foco vir para a frente por cima do app (não desenha janela por cima) -->

@@ -90,6 +90,13 @@ object Watcher {
             }
         }
         val pkg = top ?: lastPkg ?: return
+        // pausa do bebê: tudo liberado, sem trava nem flutuantes
+        if (now < Store(c).babyUntil) {
+            Floaters.hideAll(c)
+            Cover.hide(c)
+            lastPkg = pkg
+            return
+        }
         // objetivo flutuante e bolinha de avisos acompanham o app da frente
         Floaters.update(c, pkg)
         if (pkg == lastPkg) return

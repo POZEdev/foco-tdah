@@ -24,6 +24,7 @@ object Live {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "App em uso", NotificationManager.IMPORTANCE_LOW))
             val end = System.currentTimeMillis() + minutes * 60_000L
+            com.gabriel.focotdah.data.Store(ctx).sessionEnd = end
             val back = Intent(ctx, com.gabriel.focotdah.ui.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val pi = PendingIntent.getActivity(ctx, 8, back, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

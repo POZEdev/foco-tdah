@@ -181,6 +181,7 @@ class MainActivity : Activity(), Host {
 
     override fun onResume() {
         super.onResume()
+        com.gabriel.focotdah.device.Cover.hide(this)
         endSession()
         com.gabriel.focotdah.device.EndDayAlarm.schedule(this)
         val top = stack.lastOrNull() ?: "home"
@@ -205,6 +206,7 @@ class MainActivity : Activity(), Host {
         if (intent != null && intent.getStringExtra("open") == "timeup") {
             val pkg = intent.getStringExtra("pkg")
             val label = intent.getStringExtra("label") ?: "App"
+            com.gabriel.focotdah.device.Cover.hide(this)
             stack.clear()
             stack.add("home")
             show("home", animate = false, forward = true)

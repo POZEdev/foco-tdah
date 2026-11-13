@@ -187,8 +187,23 @@ class SettingsScreen(host: Host) : Screen(host) {
         // distrações fora do Foco
         val dist = ui.card(padDp = 20)
         dist.addView(ui.text("Apps abertos fora do Foco", 13f, ui.dim))
-        dist.addView(ui.text("O Foco não bloqueia apps abertos por fora (isso exigiria permissões que atrapalham os bancos). Use os timers do Android: eles travam o app depois do limite.", 14f, ui.ink), ui.lp(top = 8))
-        dist.addView(ui.pill("Bem-estar digital (timers)", accent = true, small = true) {
+        val watchOn = com.gabriel.focotdah.device.Watcher.accessOn(host.activity)
+        val listenerOn = com.gabriel.focotdah.device.Notif.accessOn(host.activity)
+        dist.addView(ui.text(
+            if (watchOn && listenerOn) "Ligado: quando um app abre sem passar pelo Foco (recentes, busca, link), as mesmas regras valem: o tempo conta e, nas distrações, um aviso pede o objetivo. O Foco não fecha o app."
+            else "O Foco pode perceber apps abertos por fora (recentes, busca, link) e aplicar as mesmas regras. Precisa do "Acesso ao uso" e da central de avisos ligada. Não é acessibilidade.",
+            14f, ui.ink), ui.lp(top = 8))
+        if (!watchOn) {
+            dist.addView(ui.pill("Permitir acesso ao uso", accent = true, small = true) {
+                com.gabriel.focotdah.device.Watcher.openAccess(host.activity)
+            }, ui.lp(top = 12))
+        }
+        if (!listenerOn) {
+            dist.addView(ui.pill("Ligar a central de avisos", small = true) {
+                com.gabriel.focotdah.device.Notif.openAccess(host.activity)
+            }, ui.lp(top = 10))
+        }
+        dist.addView(ui.pill("Bem-estar digital (timers)", small = true) {
             val d = com.gabriel.focotdah.device.Device
             val ctx = host.activity
             if (!d.launch(ctx, "com.samsung.android.forest") && !d.launch(ctx, "com.google.android.apps.wellbeing")) {
@@ -216,7 +231,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         }, ui.lp(top = 10))
         root.addView(tasks, ui.lp(top = 12))
 
-        root.addView(ui.text("Foco Maria Flor · versão 5.8", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 5.9", 12f, ui.faint), ui.lp(top = 16, bottom = 24))
 
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)

@@ -60,6 +60,10 @@ class Ui(val activity: Activity) {
     val accent: Int = Color.parseColor("#F5A9C8")
     val accent2: Int = Color.parseColor("#C9A7F5")
     val dark: Int = Color.parseColor("#14161C")
+    /** Cada cor com um papel: rosa = ação e agora; âmbar = alerta; verde = no tempo; azul = dados do celular. */
+    val warn: Int = Color.parseColor("#F3C27A")
+    val ok: Int = Color.parseColor("#9FE0B8")
+    val data: Int = Color.parseColor("#7A8DB8")
 
     /** Aparelho deitado? */
     fun landscape(): Boolean =
@@ -97,10 +101,30 @@ class Ui(val activity: Activity) {
     }
 
     // ---------- blocos ----------
+    /** Só 5 tamanhos de texto no app: detalhe, rótulo, normal, destaque e título. */
+    fun scale(size: Float): Float = when {
+        size <= 12f -> 11.5f
+        size <= 13.5f -> 13f
+        size <= 17f -> 15f
+        size <= 22f -> 20f
+        else -> 26f
+    }
+
+    /** Cabeçalho igual em todas as telas secundárias: "‹ Voltar" e o título. */
+    fun header(title: String, onBack: () -> Unit): LinearLayout {
+        val r = row()
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.addView(pill("‹ Voltar", small = true) { onBack() }, lpWrap())
+        val p = lp(weight = 1f)
+        p.leftMargin = dp(12)
+        r.addView(text(title, 20f, ink, true), p)
+        return r
+    }
+
     fun text(s: String, size: Float, color: Int = ink, bold: Boolean = false): TextView {
         val t = TextView(activity)
         t.text = s
-        t.textSize = size
+        t.textSize = scale(size)
         t.setTextColor(color)
         if (bold) t.setTypeface(null, Typeface.BOLD)
         return t

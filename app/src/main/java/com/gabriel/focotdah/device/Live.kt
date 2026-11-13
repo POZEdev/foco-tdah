@@ -78,8 +78,7 @@ object Live {
             val pkg = store.sessionPkg
             // só cobre se o app ainda está na frente (nunca por cima de um banco ou outro app)
             if (pkg != null && pm.isInteractive && Watcher.strongOn(ctx, store) && Watcher.foreground(ctx) == pkg) {
-                Cover.show(ctx, what, "O tempo acabou." + (if (next.isNullOrBlank()) "" else " Estender tira tempo de: " + next + "."), "+5 min ou voltar", "timeup", pkg, what)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Watcher.cover(ctx, "timeup", pkg, what) }, 400)
+                Cover.showTimeUp(ctx, pkg, what, goal, next)
             }
         } catch (e: Exception) { }
     }

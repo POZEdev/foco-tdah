@@ -70,6 +70,7 @@ object Watcher {
         val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isInteractive || !accessOn(c)) {
             lastCheck = System.currentTimeMillis()
+            Floaters.hideAll(c)
             return
         }
         val now = System.currentTimeMillis()
@@ -88,7 +89,9 @@ object Watcher {
                 topTime = e.timeStamp
             }
         }
-        val pkg = top ?: return
+        val pkg = top ?: lastPkg ?: return
+        // objetivo flutuante e bolinha de avisos acompanham o app da frente
+        Floaters.update(c, pkg)
         if (pkg == lastPkg) return
         lastPkg = pkg
         if (pkg == c.packageName || pkg in IGNORE) return

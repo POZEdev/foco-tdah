@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.gabriel.focotdah.domain.Defaults
 import com.gabriel.focotdah.domain.DoneEntry
+import com.gabriel.focotdah.domain.GoalEntry
 import com.gabriel.focotdah.domain.Group
 import com.gabriel.focotdah.domain.Held
 import com.gabriel.focotdah.domain.Kind
@@ -401,7 +402,7 @@ class Store(context: Context) {
             val arr = JSONArray(sp.getString("log", "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(DoneEntry(o.getString("id"), o.getLong("t"), o.optInt("m", 0)))
+                out.add(DoneEntry(o.getString("id"), o.getLong("t"), o.optInt("m", 0), o.optString("n", "")))
             }
         } catch (e: Exception) { /* registro corrompido: começa vazio */ }
         return out
@@ -412,7 +413,7 @@ class Store(context: Context) {
         list.add(e)
         val arr = JSONArray()
         for (x in list.takeLast(2000)) {
-            arr.put(JSONObject().put("id", x.id).put("t", x.epochMs).put("m", x.minutes))
+            arr.put(JSONObject().put("id", x.id).put("t", x.epochMs).put("m", x.minutes).put("n", x.title))
         }
         sp.edit().putString("log", arr.toString()).apply()
     }
@@ -469,6 +470,114 @@ class Store(context: Context) {
     }
 
     fun clearIdeas() { sp.edit().putString("ideas", "[]").apply() }
+
+    fun updateIdea(t: Long, text: String) {
+        val arr = JSONArray()
+        for ((k, s) in ideas()) arr.put(JSONObject().put("t", k).put("s", if (k == t) text else s))
+        sp.edit().putString("ideas", arr.toString()).apply()
+    }
+
+    fun removeIdea(t: Long) {
+        val arr = JSONArray()
+        for ((k, s) in ideas()) if (k != t) arr.put(JSONObject().put("t", k).put("s", s))
+        sp.edit().putString("ideas", arr.toString()).apply()
+    }
+
+    // ---------- histórico: objetivos, remarcações, avisos e uso (nada é apagado) ----------
+    fun goals(): List<GoalEntry> {
+        val out = ArrayList<GoalEntry>()
+        try {
+            val arr = JSONArray(sp.getString("goals", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(GoalEntry(o.getLong("s"), o.getString("p"), o.optString("l"), o.optString("g"),
+                    o.optInt("a"), o.optLong("e", 0L), o.optInt("x"), o.optString("o", "foco")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun saveGoals(list: List<GoalEntry>) {
+        val arr = JSONArray()
+        for (g in list.takeLast(1500)) {
+            arr.put(JSONObject().put("s", g.start).put("p", g.pkg).put("l", g.label).put("g", g.goal)
+                .put("a", g.asked).put("e", g.end).put("x", g.extra).put("o", g.source))
+        }
+        sp.edit().putString("goals", arr.toString()).apply()
+    }
+
+    /** Começa um objetivo novo; o anterior que ainda estava aberto termina aqui. */
+    fun startGoal(g: GoalEntry) {
+        val list = goals().map { if (it.end == 0L) it.copy(end = g.start) else it }
+        saveGoals(list + g)
+    }
+
+    /** Voltou ao Foco: o objetivo aberto termina agora. */
+    fun closeGoal(nowMs: Long) {
+        val list = goals()
+        if (list.none { it.end == 0L }) return
+        saveGoals(list.map { if (it.end == 0L) it.copy(end = nowMs) else it })
+    }
+
+    /** Estendeu o tempo do objetivo aberto. */
+    fun addGoalExtra(min: Int) {
+        val list = goals()
+        val last = list.lastOrNull() ?: return
+        if (last.end != 0L) return
+        saveGoals(list.dropLast(1) + last.copy(extra = last.extra + min))
+    }
+
+    /** Remarcações: (id, título, quando). */
+    fun skipLog(): List<Triple<String, String, Long>> {
+        val out = ArrayList<Triple<String, String, Long>>()
+        try {
+            val arr = JSONArray(sp.getString("skipLog", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Triple(o.getString("i"), o.optString("n"), o.getLong("t")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun addSkipLog(id: String, title: String, ms: Long) {
+        val arr = JSONArray()
+        for (x in (skipLog() + Triple(id, title, ms)).takeLast(800)) {
+            arr.put(JSONObject().put("i", x.first).put("n", x.second).put("t", x.third))
+        }
+        sp.edit().putString("skipLog", arr.toString()).apply()
+    }
+
+    /** Quando cada app mandou um aviso (para saber se um app foi aberto por causa de um aviso). */
+    fun notifLog(): List<Pair<String, Long>> {
+        val out = ArrayList<Pair<String, Long>>()
+        try {
+            val arr = JSONArray(sp.getString("notifLog", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Pair(o.getString("p"), o.getLong("t")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun addNotifLog(pkg: String, ms: Long) {
+        val list = notifLog()
+        if (list.any { it.first == pkg && ms - it.second < 20_000L }) return
+        val arr = JSONArray()
+        for (x in (list + Pair(pkg, ms)).takeLast(600)) arr.put(JSONObject().put("p", x.first).put("t", x.second))
+        sp.edit().putString("notifLog", arr.toString()).apply()
+    }
+
+    /** Resumo de uso de um dia que já passou (o Android só guarda o detalhe por poucos dias). */
+    fun usageDay(day: Long): String? = sp.getString("usage" + day, null)
+
+    fun setUsageDay(day: Long, json: String) { sp.edit().putString("usage" + day, json).apply() }
+
+    /** Dia em que o aviso "qual é a principal de hoje?" já apareceu. */
+    var mainAskDay: Long
+        get() = sp.getLong("mainAskDay", -1L)
+        set(v) { sp.edit().putLong("mainAskDay", v).apply() }
 
     // ---------- central de avisos ----------
     /** Central ligada (só funciona com o acesso às notificações permitido no Android). */

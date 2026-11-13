@@ -99,30 +99,50 @@ class HomeScreen(host: Host) : Screen(host) {
             val night = T.night(nowMin, base, pend, activeId)
             val before = nowMin < base
             val tl = ui.card(padDp = 16)
-            tl.addView(ui.text(if (before) (if (workday) "Hoje à noite · horários sugeridos" else "Hoje · horários sugeridos") else "Linha da noite", 13f, ui.dim))
+            val hr = ui.row()
+            hr.gravity = android.view.Gravity.CENTER_VERTICAL
+            hr.addView(ui.text(if (before) (if (workday) "Hoje à noite · horários sugeridos" else "Hoje · horários sugeridos") else "Resto da noite", 13f, ui.dim), ui.lp(weight = 1f))
+            val late = night.slots.firstOrNull { !it.anchor }?.let { it.start - it.planned } ?: 0
+            if (!before && late >= 10) hr.addView(tag("começou " + T.dur(late) + " depois"), ui.lpWrap())
+            tl.addView(hr)
             if (!before) {
-                val doneLines = com.gabriel.focotdah.domain.EndDay.doneOn(store.log(), todos, n0.toLocalDate(), today.zone)
-                for (l in doneLines.takeLast(2)) {
-                    val r = timeRow("✓", l.title, "feito", ui.faint, false)
-                    val tt = r.getChildAt(1) as android.widget.TextView
-                    tt.paintFlags = tt.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                val doneToday = com.gabriel.focotdah.domain.History.onDay(store.log(), n0.toLocalDate(), today.zone)
+                for (e in doneToday.takeLast(2)) {
+                    val title = todos.firstOrNull { it.id == e.id }?.title ?: e.title.ifBlank { "Tarefa concluída" }
+                    val r = timeRow(clock(e.epochMs), title, 1, ui.faint, false, true)
                     tl.addView(r, ui.lp(top = 8))
                     moreItems.add(listOf(r))
                 }
             }
-            for (sl in night.slots.take(8)) {
-                val side = if (sl.anchor) "" else if (sl.shifted) "era " + T.clock(sl.planned) else T.dur(sl.minutes)
-                val color = if (sl.current) ui.accent else if (sl.anchor) ui.faint else ui.ink
-                val r = timeRow(T.clock(sl.start), sl.title, side, color, sl.current)
+            var freeShown = false
+            fun freeBlock() {
+                if (freeShown || night.over) return
+                freeShown = true
+                val r = timeRow(T.clock(night.freeFrom), null, 0, ui.accent, false, false)
+                val box = ui.column()
+                val g = android.graphics.drawable.GradientDrawable()
+                g.cornerRadius = ui.dp(14).toFloat()
+                g.setColor(0x1FF5A9C8)
+                g.setStroke(ui.dp(1), 0x73F5A9C8, ui.dp(4).toFloat(), ui.dp(3).toFloat())
+                box.background = g
+                box.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
+                box.addView(ui.text("Livre até dormir", 15f, ui.ink, true))
+                box.addView(ui.text(T.dur(night.free) + " só suas", 12f, ui.faint), ui.lp(top = 2))
+                r.addView(box, ui.lp(weight = 1f))
                 tl.addView(r, ui.lp(top = 8))
                 moreItems.add(listOf(r))
             }
-            val freeLine = "Livre até dormir: " + T.dur(night.free) +
-                (if (night.free < night.plannedFree) " (eram " + T.dur(night.plannedFree) + ")" else "")
-            tl.addView(ui.text(if (night.over) "Passa das 23h. Remarque algo, sem culpa." else freeLine, 13f,
-                if (night.over) ui.accent else ui.dim, true), ui.lp(top = 12))
-            val span = (T.SLEEP_MIN - base).coerceAtLeast(1)
-            tl.addView(ui.bar(night.free.toFloat() / span), ui.lp(top = 8))
+            for (sl in night.slots) {
+                if (sl.anchor && sl.start >= night.freeFrom) freeBlock()
+                val color = if (sl.current) ui.accent else if (sl.anchor) ui.dim else ui.ink
+                val dot = if (sl.current) ui.accent else 0xFF9096AA.toInt()
+                val title = if (sl.anchor && sl.title == "Fim de dia") "Fim de dia: fechar o dia" else sl.title
+                val r = timeRow(T.clock(sl.start), title, dot, color, sl.current, false)
+                tl.addView(r, ui.lp(top = 8))
+                moreItems.add(listOf(r))
+            }
+            freeBlock()
+            if (night.over) tl.addView(ui.text("Passa das 23h. Remarque algo, sem culpa.", 13f, ui.accent, true), ui.lp(top = 10))
             col.addView(tl, ui.lp(top = 12))
             moreCard = tl
         }
@@ -139,10 +159,11 @@ class HomeScreen(host: Host) : Screen(host) {
         if (!ui.landscape()) {
             // do menos importante para o mais importante
             val drops = ArrayList<View>()
-            for (i in moreItems.indices.reversed()) if (i > 0) drops.addAll(moreItems[i])
+            // primeiro o mês e o tempo; a linha do dia só perde itens do fim, se ainda faltar espaço
             drops.add(month)
+            drops.add(wcard)
+            for (i in moreItems.indices.reversed()) if (i > 3) drops.addAll(moreItems[i])
             moreCard?.let { drops.add(it) }
-            laterCard?.let { drops.add(it) }
             scroll.post {
                 val w = View.MeasureSpec.makeMeasureSpec(scroll.width, View.MeasureSpec.EXACTLY)
                 val u = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -250,19 +271,41 @@ class HomeScreen(host: Host) : Screen(host) {
         }
     }
 
-    /** Uma linha da linha do dia: horário, título e um detalhe à direita. */
-    private fun timeRow(time: String, title: String, side: String, color: Int, strong: Boolean): LinearLayout {
+    /** Uma linha da linha do dia: horário, bolinha e o texto inteiro (até 2 linhas). dot 0 = bolinha vazada. */
+    private fun timeRow(time: String, title: String?, dot: Int, color: Int, strong: Boolean, done: Boolean): LinearLayout {
         val r = ui.row()
-        r.gravity = android.view.Gravity.CENTER_VERTICAL
+        r.gravity = android.view.Gravity.TOP
         val a = ui.text(time, 13f, if (strong) ui.accent else ui.faint, strong)
-        a.minWidth = ui.dp(52)
+        a.minWidth = ui.dp(48)
         r.addView(a, ui.lpWrap())
-        val b = ui.text(title, 15f, color, strong)
-        b.maxLines = 1
-        b.ellipsize = android.text.TextUtils.TruncateAt.END
-        r.addView(b, ui.lp(weight = 1f, end = 8))
-        r.addView(ui.text(side, 11f, ui.faint), ui.lpWrap())
+        val dv = View(host.activity)
+        val g = android.graphics.drawable.GradientDrawable()
+        g.shape = android.graphics.drawable.GradientDrawable.OVAL
+        if (dot == 0) g.setStroke(ui.dp(2), ui.accent) else g.setColor(if (done) 0xFF5F6273.toInt() else dot)
+        dv.background = g
+        val dl = LinearLayout.LayoutParams(ui.dp(10), ui.dp(10))
+        dl.topMargin = ui.dp(5)
+        dl.rightMargin = ui.dp(12)
+        r.addView(dv, dl)
+        if (title != null) {
+            val b = ui.text(title, 15f, color, strong)
+            b.maxLines = 2
+            b.ellipsize = android.text.TextUtils.TruncateAt.END
+            if (done) b.paintFlags = b.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            r.addView(b, ui.lp(weight = 1f))
+        }
         return r
+    }
+
+    /** Etiqueta pequena (ex.: "começou 1h10 depois"). */
+    private fun tag(s: String): android.widget.TextView {
+        val t = ui.text(s, 11f, ui.accent)
+        val g = android.graphics.drawable.GradientDrawable()
+        g.cornerRadius = ui.dp(10).toFloat()
+        g.setColor(0x2EF5A9C8)
+        t.background = g
+        t.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3))
+        return t
     }
 
     private fun greeting(): String {
@@ -314,7 +357,8 @@ class HomeScreen(host: Host) : Screen(host) {
         }
 
         val t = queue[0]
-        card.addView(ui.text("Agora · " + Stats.formatMinutes(t.minutes), 13f, ui.dim))
+        val nowMs = today.ms()
+        card.addView(ui.text("Agora · " + clock(nowMs) + " até " + clock(nowMs + t.minutes * 60_000L), 13f, ui.dim))
         card.addView(ui.text(t.title, 22f, ui.ink, true), ui.lp(top = 8))
         card.addView(ui.text("Primeiro passo: " + t.firstStep, 15f, ui.accent), ui.lp(top = 10))
         val r = ui.row()
@@ -372,7 +416,7 @@ class HomeScreen(host: Host) : Screen(host) {
     }
 
     private fun finish(t: Todo) {
-        store.addDone(DoneEntry(t.id, System.currentTimeMillis(), t.minutes))
+        store.addDone(DoneEntry(t.id, System.currentTimeMillis(), t.minutes, t.title))
         if (store.activeId == t.id) store.clearActive()
         // tarefa de uma vez só: some da lista ao ser concluída (o histórico continua)
         if (t.once) store.saveTodos(store.todos().filter { it.id != t.id })
@@ -385,6 +429,7 @@ class HomeScreen(host: Host) : Screen(host) {
         ui.listDialog("Remarcar sem culpa", options) { i ->
             val p = if (i == 0) Postpone.LATER else if (i == 1) Postpone.TOMORROW else Postpone.OTHER_DAY
             store.setSkip(t.id, Planner.skipUntil(p, today.now(), today.zone))
+            store.addSkipLog(t.id, t.title, System.currentTimeMillis())
             host.reload()
         }
     }

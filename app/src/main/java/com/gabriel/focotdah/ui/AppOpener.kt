@@ -34,7 +34,18 @@ object AppOpener {
                 host.toast(a.label + ": aviso em " + min + " min.")
                 Device.launch(host.activity, a.pkg)
             }
-            Entry.PURPOSE -> Dialogs.purpose(host, a, g, hiddenNow, lim)
+            Entry.PURPOSE -> {
+                // objetivo ainda valendo (indo e voltando entre apps): continua sem pedir a frase de novo
+                val recent = host.store.recentGoal(a.pkg)
+                if (recent != null) {
+                    val left = (((recent.second - System.currentTimeMillis()) / 60000L) + 1).toInt()
+                    startSession(host, a, recent.first, left, today.queue().firstOrNull()?.title)
+                    host.toast("Continuando: " + recent.first)
+                    Device.launch(host.activity, a.pkg)
+                } else {
+                    Dialogs.purpose(host, a, g, hiddenNow, lim)
+                }
+            }
         }
     }
 

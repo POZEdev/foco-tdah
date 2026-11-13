@@ -48,7 +48,7 @@ class WheelScreen(host: Host) : Screen(host) {
         val title = ui.row()
         title.addView(ui.text("Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
         var onLens: () -> Unit = {}
-        val lensBtn = ui.iconButton(ui.lens()) { onLens() }
+        val lensBtn = ui.iconButton(ui.lens(), size = 18, pad = 8) { onLens() }
         val lensLp = ui.lpWrap()
         lensLp.rightMargin = ui.dp(8)
         title.addView(lensBtn, lensLp)
@@ -148,10 +148,14 @@ class WheelScreen(host: Host) : Screen(host) {
             dialView = dial
             root.addView(dial, ui.lp(top = 6))
             val area = android.widget.FrameLayout(host.activity)
-            area.addView(wheel, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            // a faixa fica colada na lateral da tela; a roda continua centralizada
+            val wl = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            wl.leftMargin = ui.dp(20)
+            area.addView(wheel, wl)
             area.addView(strip, android.widget.FrameLayout.LayoutParams(ui.dp(40), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START))
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(8)
+            wp.leftMargin = -ui.dp(20)
             root.addView(area, wp)
             root.addView(ui.text("Arraste a faixa da esquerda para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
         }

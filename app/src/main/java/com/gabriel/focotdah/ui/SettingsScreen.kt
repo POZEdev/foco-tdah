@@ -191,7 +191,7 @@ class SettingsScreen(host: Host) : Screen(host) {
         val listenerOn = com.gabriel.focotdah.device.Notif.accessOn(host.activity)
         dist.addView(ui.text(
             if (watchOn && listenerOn) "Ligado: quando um app abre sem passar pelo Foco (recentes, busca, link), as mesmas regras valem: o tempo conta e, nas distrações, um aviso pede o objetivo. O Foco não fecha o app."
-            else "O Foco pode perceber apps abertos por fora (recentes, busca, link) e aplicar as mesmas regras. Precisa do "Acesso ao uso" e da central de avisos ligada. Não é acessibilidade.",
+            else "O Foco pode perceber apps abertos por fora (recentes, busca, link) e aplicar as mesmas regras. Precisa do Acesso ao uso e da central de avisos ligada. Não é acessibilidade.",
             14f, ui.ink), ui.lp(top = 8))
         if (!watchOn) {
             dist.addView(ui.pill("Permitir acesso ao uso", accent = true, small = true) {

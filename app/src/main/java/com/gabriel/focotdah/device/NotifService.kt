@@ -50,6 +50,10 @@ class NotifService : NotificationListenerService() {
         val store = Store(this)
         if (!store.notifCenter) return
         if (pkg in store.passApps()) return
+        // pessoas da lista de exceção (ex.: a esposa): a mensagem passa na hora
+        val who = (n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "") + " " +
+            (n.extras?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: "")
+        if (store.passPeople().any { who.contains(it, ignoreCase = true) }) return
         val gi = Groups(store).of(pkg)
         if (!NotifPolicy.holds(gi.base, store.notifHold(gi.key))) return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) == 0) {

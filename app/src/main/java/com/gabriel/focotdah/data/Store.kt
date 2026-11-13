@@ -204,6 +204,11 @@ class Store(context: Context) {
         sp.edit().putLong("extraDay", day).putInt("extraMin", extraToday() + min).apply()
     }
 
+    /** Trava forte: o Foco cobre o app (objetivo ao abrir por fora e fim do tempo). Precisa de "Aparecer por cima". */
+    var strongLock: Boolean
+        get() = sp.getBoolean("strongLock", true)
+        set(v) { sp.edit().putBoolean("strongLock", v).apply() }
+
     // ---------- fim de dia ----------
     /** Dia (epoch day) em que o dia foi fechado por último. */
     var closedDay: Long

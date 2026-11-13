@@ -10,17 +10,22 @@ import android.graphics.RectF
 import android.text.TextPaint
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Roda pequena dos grupos, acima da roda dos apps: o grupo do meio é o escolhido.
- * Arraste para os lados ou toque num vizinho. É baixa de propósito: o foco são os apps.
+ * Roda dos grupos, acima da roda dos apps: o grupo do meio é o escolhido e ela dá a volta sem fim.
+ * Embaixo, uma régua de risquinhos (maiores no centro) mostra que dá para arrastar; ela anda junto
+ * com os grupos e ondula sob o dedo, como o zoom da câmera. Arraste, jogue com força ou toque num vizinho.
  */
 class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuard {
     private var labels: List<String> = emptyList()
@@ -40,11 +45,14 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
         strokeWidth = 1.5f * d
         color = 0x33FFFFFF
     }
+    private val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val box = RectF()
     private var anim: ValueAnimator? = null
     private var downX = 0f
     private var lastX = 0f
     private var dragging = false
+    private var vt: VelocityTracker? = null
+    private var touchX = -1f
 
     fun setLabels(list: List<String>, start: Int, pick: (Int) -> Unit) {
         labels = list
@@ -57,7 +65,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
 
     override fun blocks(rawX: Int, rawY: Int): Boolean = true
 
-    /** Vai direto para um grupo (usado pela faixa lateral). */
+    /** Vai direto para um grupo. */
     fun jumpTo(i: Int) {
         if (labels.isEmpty()) return
         anim?.cancel()
@@ -72,7 +80,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (88f * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (118f * d).toInt())
     }
 
     private fun wrap(i: Int): Int {
@@ -90,9 +98,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
         val topY = 26f * d
         c.drawCircle(cx, topY + r, r, arcP)
         val near = pos.roundToInt()
-        val lo = -min(2, (n - 1) / 2)
-        val hi = min(2, n / 2)
-        for (k in lo..hi) {
+        for (k in -3..3) {
             val i = near + k
             val o = i - pos
             val dx = o * step()
@@ -116,6 +122,31 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
             }
             c.drawText(label, cx + dx, base, tp)
         }
+
+        // régua: anda junto com os grupos (5 risquinhos por grupo) e ondula sob o dedo
+        val sp = step() / 5f
+        val baseY = height - 8f * d
+        val first = floor(pos * 5f - cx / sp).toInt() - 1
+        val last = ceil(pos * 5f + cx / sp).toInt() + 1
+        for (j in first..last) {
+            val x = cx + (j - pos * 5f) * sp
+            if (x < 2f * d || x > width - 2f * d) continue
+            val near01 = (1f - abs(x - cx) / cx).coerceAtLeast(0f)
+            var h = 4f * d + 20f * d * near01 * near01
+            if (touchX >= 0f) {
+                val q = (x - touchX) / (34f * d)
+                h += 9f * d * exp(-q * q)
+            }
+            val major = ((j % 5) + 5) % 5 == 0
+            tickP.strokeWidth = (if (major) 2f else 1.4f) * d
+            tickP.color = ui.ink
+            tickP.alpha = (255f * (0.22f + 0.6f * near01) * (if (major) 1f else 0.7f)).toInt()
+            c.drawLine(x, baseY - h, x, baseY, tickP)
+        }
+        tickP.color = ui.accent
+        tickP.alpha = 255
+        tickP.strokeWidth = 3f * d
+        c.drawLine(cx, baseY - 28f * d, cx, baseY, tickP)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -126,9 +157,16 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                 downX = e.x
                 lastX = e.x
                 dragging = false
+                touchX = e.x
+                vt?.recycle()
+                vt = VelocityTracker.obtain()
+                vt?.addMovement(e)
                 parent?.requestDisallowInterceptTouchEvent(true)
+                invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
+                vt?.addMovement(e)
+                touchX = e.x
                 if (!dragging && abs(e.x - downX) > slop) dragging = true
                 if (dragging) {
                     // arrastar anda o dobro do que se vê: dá para passar por vários grupos de uma vez
@@ -139,25 +177,46 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                         lastTick = t
                         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
-                    invalidate()
                 }
+                invalidate()
             }
             MotionEvent.ACTION_UP -> {
-                if (dragging) snapTo(pos.roundToInt())
-                else snapTo((pos + (e.x - width / 2f) / step()).roundToInt())
+                vt?.addMovement(e)
+                vt?.computeCurrentVelocity(1000)
+                val vx = vt?.xVelocity ?: 0f
+                vt?.recycle()
+                vt = null
+                touchX = -1f
+                if (dragging) {
+                    // jogou com força: continua girando um pouco antes de parar
+                    val fling = (-vx / (step() * 0.45f) * 0.25f).coerceIn(-6f, 6f)
+                    snapTo((pos + fling).roundToInt(), if (abs(fling) > 0.6f) 420L else 180L)
+                } else {
+                    snapTo((pos + (e.x - width / 2f) / step()).roundToInt(), 180L)
+                }
             }
-            MotionEvent.ACTION_CANCEL -> snapTo(pos.roundToInt())
+            MotionEvent.ACTION_CANCEL -> {
+                vt?.recycle()
+                vt = null
+                touchX = -1f
+                snapTo(pos.roundToInt(), 180L)
+            }
         }
         return true
     }
 
-    private fun snapTo(target: Int) {
+    private fun snapTo(target: Int, duration: Long) {
         anim?.cancel()
         val a = ValueAnimator.ofFloat(pos, target.toFloat())
-        a.duration = 180
+        a.duration = duration
         a.interpolator = DecelerateInterpolator()
         a.addUpdateListener {
             pos = it.animatedValue as Float
+            val t = pos.roundToInt()
+            if (t != lastTick) {
+                lastTick = t
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
             invalidate()
         }
         a.addListener(object : AnimatorListenerAdapter() {

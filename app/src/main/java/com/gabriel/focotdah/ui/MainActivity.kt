@@ -201,6 +201,16 @@ class MainActivity : Activity(), Host {
     /** Botão Início pressionado com o launcher já aberto: volta para a tela principal. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // trava forte do fim do tempo: o Foco cobre o app
+        if (intent != null && intent.getStringExtra("open") == "timeup") {
+            val pkg = intent.getStringExtra("pkg")
+            val label = intent.getStringExtra("label") ?: "App"
+            stack.clear()
+            stack.add("home")
+            show("home", animate = false, forward = true)
+            if (pkg != null) Dialogs.timeUp(this, pkg, label)
+            return
+        }
         // app aberto por fora do Foco: "Dizer o objetivo" abre a pergunta de sempre
         if (intent != null && intent.getStringExtra("open") == "purpose") {
             val pkg = intent.getStringExtra("pkg")

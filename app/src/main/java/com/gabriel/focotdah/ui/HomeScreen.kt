@@ -79,43 +79,52 @@ class HomeScreen(host: Host) : Screen(host) {
             closed -> col.addView(restCard(queue), ui.lp(top = 20))
             com.gabriel.focotdah.domain.EndDay.showCard(today.now().hour, false, store.laterDay == dayKey) ->
                 col.addView(endDayCard(todos), ui.lp(top = 20))
+            today.work() && store.activeId == null -> col.addView(workCard(), ui.lp(top = 20))
             else -> col.addView(nowCard(todos, queue), ui.lp(top = 20))
         }
 
-        // depois
-        val activeId = store.activeId
-        val later = queue.filter { it.id != activeId }.let { if (activeId == null) it.drop(1) else it }.take(2)
-        if (later.isNotEmpty() && !closed) {
-            val next = ui.card()
-            next.addView(ui.text("Depois", 13f, ui.dim))
-            for (t in later) {
-                next.addView(ui.text(t.title, 15f, ui.ink), ui.lp(top = 8))
-                next.addView(ui.text(Stats.formatMinutes(t.minutes), 12f, ui.faint), ui.lp(top = 2))
+        // linha do dia: horários sugeridos depois do trabalho; se atrasar, tudo escorrega junto
+        if (!closed) {
+            val T = com.gabriel.focotdah.domain.Timeline
+            val st = today.state()
+            val n0 = today.now()
+            val nowMin = n0.hour * 60 + n0.minute
+            val workday = n0.dayOfWeek.value <= 5
+            val base = T.base(workday, store.workEndHour)
+            val activeId = store.activeId
+            val evening = Planner.afterWork(todos, n0, st, today.ms(), today.work())
+            val waiting = Planner.locked(todos, n0, st, today.ms(), today.work())
+            val pend = (queue + evening + waiting).distinctBy { it.id }
+                .sortedBy { if (it.id == activeId) 0 else 1 }
+            val night = T.night(nowMin, base, pend, activeId)
+            val before = nowMin < base
+            val tl = ui.card(padDp = 16)
+            tl.addView(ui.text(if (before) (if (workday) "Hoje à noite · horários sugeridos" else "Hoje · horários sugeridos") else "Linha da noite", 13f, ui.dim))
+            if (!before) {
+                val doneLines = com.gabriel.focotdah.domain.EndDay.doneOn(store.log(), todos, n0.toLocalDate(), today.zone)
+                for (l in doneLines.takeLast(2)) {
+                    val r = timeRow("✓", l.title, "feito", ui.faint, false)
+                    val tt = r.getChildAt(1) as android.widget.TextView
+                    tt.paintFlags = tt.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                    tl.addView(r, ui.lp(top = 8))
+                    moreItems.add(listOf(r))
+                }
             }
-            col.addView(next, ui.lp(top = 12))
-            laterCard = next
-        }
-
-        // mais tarde: guardado para depois do trabalho ou esperando outra tarefa
-        val st = today.state()
-        val evening = Planner.afterWork(todos, today.now(), st, today.ms(), today.work())
-        val waiting = Planner.locked(todos, today.now(), st, today.ms(), today.work())
-        val soon = evening.map { Pair(it, "depois do trabalho") } +
-            waiting.filter { w -> evening.none { it.id == w.id } }.map { w ->
-                Pair(w, "depois de: " + (todos.firstOrNull { it.id == w.afterId }?.title ?: "outra tarefa"))
+            for (sl in night.slots.take(8)) {
+                val side = if (sl.anchor) "" else if (sl.shifted) "era " + T.clock(sl.planned) else T.dur(sl.minutes)
+                val color = if (sl.current) ui.accent else if (sl.anchor) ui.faint else ui.ink
+                val r = timeRow(T.clock(sl.start), sl.title, side, color, sl.current)
+                tl.addView(r, ui.lp(top = 8))
+                moreItems.add(listOf(r))
             }
-        if (soon.isNotEmpty() && !closed) {
-            val more = ui.card(padDp = 16)
-            more.addView(ui.text("Mais tarde", 13f, ui.dim))
-            for (p in soon.take(3)) {
-                val a = ui.text(p.first.title, 14f, ui.dim)
-                val b = ui.text(p.second + " · " + Stats.formatMinutes(p.first.minutes), 11f, ui.faint)
-                more.addView(a, ui.lp(top = 8))
-                more.addView(b, ui.lp(top = 2))
-                moreItems.add(listOf(a, b))
-            }
-            col.addView(more, ui.lp(top = 12))
-            moreCard = more
+            val freeLine = "Livre até dormir: " + T.dur(night.free) +
+                (if (night.free < night.plannedFree) " (eram " + T.dur(night.plannedFree) + ")" else "")
+            tl.addView(ui.text(if (night.over) "Passa das 23h. Remarque algo, sem culpa." else freeLine, 13f,
+                if (night.over) ui.accent else ui.dim, true), ui.lp(top = 12))
+            val span = (T.SLEEP_MIN - base).coerceAtLeast(1)
+            tl.addView(ui.bar(night.free.toFloat() / span), ui.lp(top = 8))
+            col.addView(tl, ui.lp(top = 12))
+            moreCard = tl
         }
 
         // mês
@@ -184,6 +193,76 @@ class HomeScreen(host: Host) : Screen(host) {
         card.addView(ui.text("Amanhã o Foco mostra de novo o que vem primeiro.", 13f, ui.faint), ui.lp(top = 8))
         card.addView(ui.pill("Ver o fim de dia", small = true) { host.open("endday") }, ui.lp(top = 12))
         return card
+    }
+
+    /** No expediente: a atividade principal do trabalho em destaque. */
+    private fun workCard(): View {
+        val n = today.now()
+        val day = n.toLocalDate().toEpochDay()
+        val main = store.mainWorkToday(day)
+        val s = store.workStartHour
+        val e = store.workEndHour
+        val card = ui.card(strong = true, padDp = 20)
+        card.addView(ui.text("Agora · Trabalho · " + s + "h às " + e + "h", 13f, ui.dim))
+        if (main == null) {
+            card.addView(ui.text("Qual é a atividade principal de hoje?", 21f, ui.ink, true), ui.lp(top = 8))
+            card.addView(ui.text("Uma só. Ela vira um botão de um toque quando um app pedir o objetivo.", 14f, ui.faint), ui.lp(top = 6))
+            card.addView(ui.pill("Definir a principal", accent = true) { askMainWork() }, ui.lp(top = 16))
+            return card
+        }
+        val done = store.mainWorkDone == day
+        card.addView(ui.text(main, 22f, ui.ink, true), ui.lp(top = 8))
+        val nowMin = n.hour * 60 + n.minute
+        val total = ((e - s) * 60).coerceAtLeast(1)
+        val left = e * 60 - nowMin
+        card.addView(ui.text(if (done) "Principal feita. O resto do expediente é para o que vier."
+            else "Faltam " + com.gabriel.focotdah.domain.Timeline.dur(left) + " de expediente", 14f,
+            if (done) ui.accent else ui.dim), ui.lp(top = 8))
+        card.addView(ui.bar((nowMin - s * 60).toFloat() / total), ui.lp(top = 10))
+        val r = ui.row()
+        if (!done) r.addView(fit(ui.pill("Feito por hoje", accent = true) {
+            store.mainWorkDone = day
+            host.toast("Principal feita. Bom trabalho.")
+            host.reload()
+        }), ui.lp(weight = 1f, end = 8))
+        r.addView(fit(ui.pill("Trocar a principal") { askMainWork() }), ui.lp(weight = 1f))
+        card.addView(r, ui.lp(top = 16))
+        return card
+    }
+
+    private fun askMainWork() {
+        val day = today.now().toLocalDate().toEpochDay()
+        ui.dialog { box, d ->
+            box.addView(ui.text("Atividade principal de hoje", 20f, ui.ink, true))
+            box.addView(ui.text("Fica em destaque no expediente e vira o botão \"Trabalho\" quando um app pedir o objetivo.", 13f, ui.faint), ui.lp(top = 6))
+            val et = ui.input("Ex.: revisar a tabela de preços", store.mainWorkToday(day) ?: "")
+            box.addView(et, ui.lp(top = 14))
+            box.addView(ui.pill("Salvar", accent = true) {
+                val t = et.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    store.mainWork = t
+                    store.mainWorkDay = day
+                    if (store.mainWorkDone == day) store.mainWorkDone = -1L
+                    d.dismiss()
+                    host.reload()
+                }
+            }, ui.lp(top = 14))
+        }
+    }
+
+    /** Uma linha da linha do dia: horário, título e um detalhe à direita. */
+    private fun timeRow(time: String, title: String, side: String, color: Int, strong: Boolean): LinearLayout {
+        val r = ui.row()
+        r.gravity = android.view.Gravity.CENTER_VERTICAL
+        val a = ui.text(time, 13f, if (strong) ui.accent else ui.faint, strong)
+        a.minWidth = ui.dp(52)
+        r.addView(a, ui.lpWrap())
+        val b = ui.text(title, 15f, color, strong)
+        b.maxLines = 1
+        b.ellipsize = android.text.TextUtils.TruncateAt.END
+        r.addView(b, ui.lp(weight = 1f, end = 8))
+        r.addView(ui.text(side, 11f, ui.faint), ui.lpWrap())
+        return r
     }
 
     private fun greeting(): String {

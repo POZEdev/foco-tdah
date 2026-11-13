@@ -116,10 +116,41 @@ object Watcher {
         Live.show(c, pkg, label, "sem objetivo (aberto por fora)", minutes)
 
         if (action == Outside.Action.PURPOSE) {
+            // trava forte: o Foco vem para a frente e cobre o app com a pergunta do objetivo
+            if (strongOn(c, store)) {
+                cover(c, "purpose", pkg)
+                return
+            }
             val mode = Rules.effectiveMode(store.mode, work, now < store.babyUntil)
             val hidden = Rules.isHidden(g, mode, work)
             ask(c, pkg, label, minutes, hidden)
         }
+    }
+
+    /** Trava forte: ligada nas configurações e com a permissão "Aparecer por cima" dada. */
+    fun strongOn(c: Context, store: Store): Boolean = store.strongLock && android.provider.Settings.canDrawOverlays(c)
+
+    fun openOverlayAccess(c: Context) {
+        try {
+            val i = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + c.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(i)
+        } catch (e: Exception) {
+            Device.openSettings(c, android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+        }
+    }
+
+    /**
+     * Traz o Foco para a frente por cima do app (sem desenhar janela por cima: abre a própria tela do Foco).
+     * what = "purpose" (pergunta do objetivo) ou "timeup" (o tempo acabou).
+     */
+    fun cover(c: Context, what: String, pkg: String, label: String? = null) {
+        try {
+            val i = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+                .putExtra("open", what).putExtra("pkg", pkg).putExtra("label", label)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            c.startActivity(i)
+        } catch (e: Exception) { }
     }
 
     /** Aviso por cima: diga o objetivo (abre a pergunta no Foco) ou volte ao Foco. */

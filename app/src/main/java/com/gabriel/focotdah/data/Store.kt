@@ -204,6 +204,34 @@ class Store(context: Context) {
         sp.edit().putLong("extraDay", day).putInt("extraMin", extraToday() + min).apply()
     }
 
+    // ---------- fim de dia ----------
+    /** Dia (epoch day) em que o dia foi fechado por último. */
+    var closedDay: Long
+        get() = sp.getLong("closedDay", -1L)
+        set(v) { sp.edit().putLong("closedDay", v).apply() }
+
+    /** Dia em que você tocou "Ainda não" no cartão de fim de dia. */
+    var laterDay: Long
+        get() = sp.getLong("laterDay", -1L)
+        set(v) { sp.edit().putLong("laterDay", v).apply() }
+
+    /** Frases do fim de dia (epoch day -> frase), para a revisão semanal. */
+    fun dayNotes(): Map<Long, String> {
+        val out = HashMap<Long, String>()
+        try {
+            val o = JSONObject(sp.getString("dayNotes", "{}") ?: "{}")
+            val it = o.keys()
+            while (it.hasNext()) { val k = it.next(); out[k.toLong()] = o.getString(k) }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun setDayNote(day: Long, text: String) {
+        val o = try { JSONObject(sp.getString("dayNotes", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        if (text.isBlank()) o.remove(day.toString()) else o.put(day.toString(), text)
+        sp.edit().putString("dayNotes", o.toString()).apply()
+    }
+
     /** Data do nascimento da Maria Flor (epoch day). 0 = ainda não nasceu / não informada. */
     var birthDay: Long
         get() = sp.getLong("birthDay", 0L)

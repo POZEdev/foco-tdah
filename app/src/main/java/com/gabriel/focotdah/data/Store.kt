@@ -209,6 +209,32 @@ class Store(context: Context) {
         get() = sp.getBoolean("strongLock", true)
         set(v) { sp.edit().putBoolean("strongLock", v).apply() }
 
+    /** Pessoas cujas mensagens sempre passam (nome como aparece no aviso, ex.: "Meu Amor"). */
+    fun passPeople(): List<String> =
+        (sp.getString("passPeople", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setPassPeople(text: String) {
+        sp.edit().putString("passPeople", text).apply()
+    }
+
+    /** Objetivo recente de um app: voltar a ele antes do tempo acabar não pede a frase de novo. */
+    fun recentGoal(pkg: String): Pair<String, Long>? {
+        return try {
+            val o = JSONObject(sp.getString("recentGoals", "{}") ?: "{}")
+            if (!o.has(pkg)) return null
+            val g = o.getJSONObject(pkg)
+            val end = g.getLong("e")
+            if (end <= System.currentTimeMillis()) null else Pair(g.getString("g"), end)
+        } catch (e: Exception) { null }
+    }
+
+    fun setRecentGoal(pkg: String, goal: String, endMs: Long) {
+        if (goal.isBlank()) return
+        val o = try { JSONObject(sp.getString("recentGoals", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        o.put(pkg, JSONObject().put("g", goal).put("e", endMs))
+        sp.edit().putString("recentGoals", o.toString()).apply()
+    }
+
     // ---------- fim de dia ----------
     /** Dia (epoch day) em que o dia foi fechado por último. */
     var closedDay: Long

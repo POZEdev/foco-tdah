@@ -17,7 +17,7 @@ data class Slot(
 }
 
 /** A noite inteira: itens em ordem de horário, tempo livre até dormir agora e o que era previsto. */
-data class Night(val slots: List<Slot>, val free: Int, val plannedFree: Int, val over: Boolean)
+data class Night(val slots: List<Slot>, val free: Int, val plannedFree: Int, val over: Boolean, val freeFrom: Int = 0)
 
 /**
  * Linha do dia: depois do trabalho cada tarefa ganha um horário sugerido, em sequência,
@@ -84,6 +84,6 @@ object Timeline {
             out.add(s)
         }
         while (ai < anchors.size) { out.add(anchors[ai]); ai++ }
-        return Night(out, free, plannedFree, lastEnd > SLEEP_MIN)
+        return Night(out, free, plannedFree, lastEnd > SLEEP_MIN, maxOf(lastEnd, nowMin))
     }
 }

@@ -36,41 +36,41 @@ class HomeScreen(host: Host) : Screen(host) {
         val todos = store.todos()
         val queue = today.queue()
 
-        // cabeçalho
-        val head = ui.row()
-        val left = ui.column()
-        left.addView(ui.text(dateLabel(), 13f, ui.dim))
-        left.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(top = 2))
-        head.addView(left, ui.lp(weight = 1f))
-        val babyOn = today.baby()
-        head.addView(ui.pill(if (babyOn) "Bebê: ligado" else "Bebê", accent = babyOn, small = true) { toggleBaby() }, ui.lpWrap())
-        col.addView(head, ui.lp())
-
-        col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
-
-        // tempo: uma linha com a temperatura agora e se vai chover hoje (toque atualiza)
-        val wcard = ui.card(padDp = 12)
-        val wline = ui.text("", 15f, ui.ink, true)
-        val wsub = ui.text("", 12f, ui.dim)
-        wcard.addView(wline)
-        wcard.addView(wsub, ui.lp(top = 2))
+        // cabeçalho: a data e o tempo numa etiqueta; a saudação e o botão do bebê
+        val topRow = ui.row()
+        topRow.gravity = android.view.Gravity.CENTER_VERTICAL
+        topRow.addView(ui.text(dateLabel(), 13f, ui.dim), ui.lp(weight = 1f, end = 8))
+        val wchip = ui.text("", 13f, ui.ink)
+        val wbg = android.graphics.drawable.GradientDrawable()
+        wbg.cornerRadius = ui.dp(14).toFloat()
+        wbg.setColor(0x1FFFFFFF)
+        wbg.setStroke(ui.dp(1), 0x2EFFFFFF)
+        wchip.background = wbg
+        wchip.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+        wchip.maxLines = 1
+        topRow.addView(wchip, ui.lpWrap())
+        col.addView(topRow, ui.lp())
         fun fillWeather(f: com.gabriel.focotdah.domain.Forecast?) {
-            if (f == null) {
-                wline.text = "Tempo · " + store.weatherCity
-                wsub.text = "toque para buscar a previsão"
-            } else {
-                wline.text = com.gabriel.focotdah.domain.Weather.icon(f.code) + "  " + store.weatherCity + " · " + f.temp + "° agora"
-                wsub.text = com.gabriel.focotdah.domain.Weather.summary(f, today.now().hour)
-            }
+            wchip.text = if (f == null) "Tempo · toque" else
+                com.gabriel.focotdah.domain.Weather.icon(f.code) + " " + f.temp + "° · " +
+                    com.gabriel.focotdah.domain.Weather.summary(f, today.now().hour).substringBefore(" · ").substringBefore(" (")
         }
         fillWeather(com.gabriel.focotdah.device.WeatherFetch.cached(store))
         com.gabriel.focotdah.device.WeatherFetch.refresh(store) { fillWeather(it) }
-        ui.press(wcard)
-        wcard.setOnClickListener {
+        ui.press(wchip)
+        wchip.setOnClickListener {
             host.toast("Atualizando o tempo…")
             com.gabriel.focotdah.device.WeatherFetch.refresh(store, true) { fillWeather(it) }
         }
-        col.addView(wcard, ui.lp(top = 12))
+
+        val head = ui.row()
+        head.gravity = android.view.Gravity.CENTER_VERTICAL
+        head.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(weight = 1f, end = 8))
+        val babyOn = today.baby()
+        head.addView(ui.pill(if (babyOn) "Bebê: ligado" else "Bebê", accent = babyOn, small = true) { toggleBaby() }, ui.lpWrap())
+        col.addView(head, ui.lp(top = 4))
+
+        col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
 
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)
         val dayKey = today.now().toLocalDate().toEpochDay()
@@ -161,7 +161,6 @@ class HomeScreen(host: Host) : Screen(host) {
             val drops = ArrayList<View>()
             // primeiro o mês e o tempo; a linha do dia só perde itens do fim, se ainda faltar espaço
             drops.add(month)
-            drops.add(wcard)
             for (i in moreItems.indices.reversed()) if (i > 3) drops.addAll(moreItems[i])
             moreCard?.let { drops.add(it) }
             scroll.post {
@@ -299,10 +298,10 @@ class HomeScreen(host: Host) : Screen(host) {
 
     /** Etiqueta pequena (ex.: "começou 1h10 depois"). */
     private fun tag(s: String): android.widget.TextView {
-        val t = ui.text(s, 11f, ui.accent)
+        val t = ui.text(s, 11f, ui.warn)
         val g = android.graphics.drawable.GradientDrawable()
         g.cornerRadius = ui.dp(10).toFloat()
-        g.setColor(0x2EF5A9C8)
+        g.setColor(0x26F3C27A)
         t.background = g
         t.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3))
         return t

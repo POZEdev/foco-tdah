@@ -22,10 +22,15 @@ import com.gabriel.focotdah.domain.NotifPolicy
 class NotifService : NotificationListenerService() {
     /** Ao ligar, recolhe também o que já estava na barra. */
     override fun onListenerConnected() {
+        Watcher.start(this)
         try {
             val all = activeNotifications ?: return
             for (sbn in all) handle(sbn)
         } catch (e: Exception) { }
+    }
+
+    override fun onListenerDisconnected() {
+        Watcher.stop()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {

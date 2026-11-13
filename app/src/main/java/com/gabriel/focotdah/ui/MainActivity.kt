@@ -201,6 +201,21 @@ class MainActivity : Activity(), Host {
     /** Botão Início pressionado com o launcher já aberto: volta para a tela principal. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // app aberto por fora do Foco: "Dizer o objetivo" abre a pergunta de sempre
+        if (intent != null && intent.getStringExtra("open") == "purpose") {
+            val pkg = intent.getStringExtra("pkg")
+            com.gabriel.focotdah.device.Watcher.dismissAsk(this)
+            stack.clear()
+            stack.add("home")
+            show("home", animate = false, forward = true)
+            val app = if (pkg == null) null else Device.listApps(this).firstOrNull { it.pkg == pkg }
+            if (app != null) {
+                val g = com.gabriel.focotdah.data.Groups(store).of(app.pkg).base
+                val t = Today(store)
+                Dialogs.purpose(this, app, g, com.gabriel.focotdah.domain.Rules.isHidden(g, t.mode(), t.work()), store.limit(app.pkg))
+            }
+            return
+        }
         // toque no aviso de fim de dia: abre a tela de fim de dia
         if (intent != null && intent.getStringExtra("open") == "endday") {
             stack.clear()

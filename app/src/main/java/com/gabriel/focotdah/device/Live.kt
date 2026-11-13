@@ -97,7 +97,10 @@ object Live {
         Device.scheduleTimeUp(ctx, what, 5)
         store.addExtra(5)
         val pkg = store.sessionPkg
-        if (pkg != null) show(ctx, pkg, what, store.sessionGoal ?: "", 5)
+        if (pkg != null) {
+            store.setRecentGoal(pkg, store.sessionGoal ?: "", System.currentTimeMillis() + 5 * 60_000L)
+            show(ctx, pkg, what, store.sessionGoal ?: "", 5)
+        }
     }
 
     private fun bitmap(ctx: Context, pkg: String): Bitmap? {

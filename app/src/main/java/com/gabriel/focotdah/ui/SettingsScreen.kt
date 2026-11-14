@@ -10,6 +10,7 @@ import android.widget.TextView
 import com.gabriel.focotdah.device.Notif
 import com.gabriel.focotdah.device.Watcher
 import com.gabriel.focotdah.domain.Mode
+import com.gabriel.focotdah.domain.Quick
 
 /**
  * Ajustes em quatro partes. A tela principal mostra as permissões (o que falta em âmbar) e
@@ -26,6 +27,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             "grupos" -> "Grupos e apps"
             "avisos" -> "Avisos"
             "extras" -> "Extras"
+            "atalhos" -> "Atalhos"
             else -> "Ajustes"
         }
         root.addView(ui.header(title) { host.back() }, ui.lp())
@@ -35,10 +37,11 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             "grupos" -> groups(root)
             "avisos" -> notices(root)
             "extras" -> extras(root)
+            "atalhos" -> quickSetup(root)
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.7", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.8", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -308,6 +311,11 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
 
     // ---------- Extras ----------
     private fun extras(root: LinearLayout) {
+        val qa = ui.card(strong = true, padDp = 20)
+        qa.addView(ui.text("Atalhos rápidos na tela Hoje", 13f, ui.dim))
+        qa.addView(ui.text("Conversa com uma pessoa e luzes, cenas ou câmera dos apps da casa. Abrem direto, sem objetivo.", 14f, ui.ink), ui.lp(top = 8))
+        qa.addView(ui.pill("Escolher atalhos", accent = true, small = true) { host.open("settings:atalhos") }, ui.lp(top = 12))
+        root.addView(qa, ui.lp(top = 16))
         val cl = ui.card(padDp = 20)
         cl.addView(ui.text("Botão do Claude", 13f, ui.dim))
         cl.addView(ui.text(if (store.claudeLink.isBlank()) "Abre uma conversa nova." else "Abre a conversa do Foco.", 14f, ui.ink), ui.lp(top = 8))
@@ -353,6 +361,74 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             }
         }, ui.lp(top = 10))
         root.addView(more, ui.lp(top = 12))
+    }
+
+    // ---------- Atalhos ----------
+    private fun quickSetup(root: LinearLayout) {
+        val ctx = host.activity
+        val Q = com.gabriel.focotdah.device.Quicks
+        val mine = store.quicks()
+
+        val conv = ui.card(strong = true, padDp = 18)
+        conv.addView(ui.text("Conversa rápida (WhatsApp)", 13f, ui.dim))
+        for (q in mine.filter { it.kind == "conversa" }) conv.addView(quickRow(q, true), ui.lp(top = 6))
+        conv.addView(ui.pill("Escolher um contato", accent = true, small = true) {
+            (ctx as? MainActivity)?.pickContact { name, number ->
+                val n = Q.phone(number)
+                if (n.length < 12) {
+                    host.toast("Esse contato não tem um celular válido.")
+                } else {
+                    store.addQuick(Quick("conversa", Q.WHATSAPP, n, name.ifBlank { "Conversa" }))
+                    host.reload()
+                }
+            }
+        }, ui.lp(top = 10))
+        conv.addView(ui.text("Abre a conversa direto, sem objetivo e sem contar tempo.", 12f, ui.faint), ui.lp(top = 8))
+        root.addView(conv, ui.lp(top = 16))
+
+        val apps = ui.card(padDp = 18)
+        apps.addView(ui.text("Dos seus apps", 13f, ui.dim))
+        if (!Q.canUseShortcuts(ctx)) {
+            apps.addView(ui.text("Para usar os atalhos dos apps, o Foco precisa ser a tela inicial padrão.", 14f, ui.warn), ui.lp(top = 8))
+        }
+        for (q in mine.filter { it.kind != "conversa" }) apps.addView(quickRow(q, true), ui.lp(top = 6))
+        val groups = com.gabriel.focotdah.data.Groups(store)
+        val home = com.gabriel.focotdah.device.Device.listApps(ctx)
+            .filter { groups.of(it.pkg).label.contains("Casa", ignoreCase = true) || it.pkg == Q.ALEXA }
+        for (a in home) {
+            if (mine.none { it.kind == "app" && it.pkg == a.pkg }) apps.addView(quickRow(Quick("app", a.pkg, "", a.label), false), ui.lp(top = 6))
+            for (sc in Q.shortcutsOf(ctx, a.pkg)) {
+                val q = Quick("atalho", a.pkg, sc.id, (sc.shortLabel ?: sc.id).toString())
+                if (mine.none { it.kind == "atalho" && it.pkg == q.pkg && it.id == q.id }) apps.addView(quickRow(q, false), ui.lp(top = 6))
+            }
+        }
+        if (home.isEmpty()) {
+            apps.addView(ui.text("Nenhum app num grupo chamado Casa. Coloque os apps da casa nesse grupo.", 14f, ui.faint), ui.lp(top = 8))
+        }
+        apps.addView(ui.text("Dica: no app da casa, use \"Adicionar à tela inicial\" numa luz ou cena. Ela aparece aqui e na tela Hoje.", 12f, ui.faint), ui.lp(top = 12))
+        root.addView(apps, ui.lp(top = 12))
+    }
+
+    /** Uma linha: ícone, nome, de onde vem e ✕ (tirar) ou + (pôr). */
+    private fun quickRow(q: Quick, on: Boolean): View {
+        val r = ui.row()
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(0, ui.dp(6), 0, ui.dp(6))
+        val iv = android.widget.ImageView(host.activity)
+        iv.setImageDrawable(com.gabriel.focotdah.device.Quicks.icon(host.activity, q))
+        val il = LinearLayout.LayoutParams(ui.dp(26), ui.dp(26))
+        il.rightMargin = ui.dp(10)
+        r.addView(iv, il)
+        val from = if (q.kind == "conversa") "WhatsApp" else if (q.kind == "atalho") "atalho do app" else "abrir o app"
+        val texts = ui.column()
+        texts.addView(ui.text(q.label, 15f, if (on) ui.ink else ui.dim))
+        texts.addView(ui.text(from, 11f, ui.faint))
+        r.addView(texts, ui.lp(weight = 1f, end = 8))
+        r.addView(ui.pill(if (on) "✕" else "+", accent = !on, small = true) {
+            if (on) store.removeQuick(q) else store.addQuick(q)
+            host.reload()
+        }, ui.lpWrap())
+        return r
     }
 
     private fun clamp(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v

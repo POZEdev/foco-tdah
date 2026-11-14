@@ -9,6 +9,7 @@ import com.gabriel.focotdah.domain.Group
 import com.gabriel.focotdah.domain.Held
 import com.gabriel.focotdah.domain.Kind
 import com.gabriel.focotdah.domain.Mode
+import com.gabriel.focotdah.domain.Quick
 import com.gabriel.focotdah.domain.Todo
 import org.json.JSONArray
 import org.json.JSONObject
@@ -573,6 +574,35 @@ class Store(context: Context) {
     fun usageDay(day: Long): String? = sp.getString("usage" + day, null)
 
     fun setUsageDay(day: Long, json: String) { sp.edit().putString("usage" + day, json).apply() }
+
+    /** Atalhos rápidos da tela Hoje, na ordem em que foram escolhidos. */
+    fun quicks(): List<Quick> {
+        val out = ArrayList<Quick>()
+        try {
+            val arr = JSONArray(sp.getString("quicks", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Quick(o.getString("k"), o.getString("p"), o.optString("i"), o.optString("l")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun saveQuicks(list: List<Quick>) {
+        val arr = JSONArray()
+        for (q in list) arr.put(JSONObject().put("k", q.kind).put("p", q.pkg).put("i", q.id).put("l", q.label))
+        sp.edit().putString("quicks", arr.toString()).apply()
+    }
+
+    fun addQuick(q: Quick) {
+        val list = quicks()
+        if (list.any { it.kind == q.kind && it.pkg == q.pkg && it.id == q.id }) return
+        saveQuicks(list + q)
+    }
+
+    fun removeQuick(q: Quick) {
+        saveQuicks(quicks().filter { !(it.kind == q.kind && it.pkg == q.pkg && it.id == q.id) })
+    }
 
     /** Dicas de gesto: aparecem nas primeiras vezes e depois somem. */
     fun hintCount(key: String): Int = sp.getInt("hint_" + key, 0)

@@ -70,6 +70,53 @@ class HomeScreen(host: Host) : Screen(host) {
         head.addView(ui.pill(if (babyOn) "Bebê: ligado" else "Bebê", accent = babyOn, small = true) { toggleBaby() }, ui.lpWrap())
         col.addView(head, ui.lp(top = 4))
 
+        // atalhos rápidos (conversa, luzes, câmera): abrem direto, sem objetivo e sem contar tempo
+        val quicks = store.quicks()
+        if (quicks.isNotEmpty()) {
+            val qc = ui.card(padDp = 12)
+            val hs = android.widget.HorizontalScrollView(host.activity)
+            hs.isHorizontalScrollBarEnabled = false
+            hs.tag = "noswipe"
+            val qr = ui.row()
+            for (q in quicks) {
+                val cell = ui.column()
+                cell.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                val box = android.widget.FrameLayout(host.activity)
+                val bg = android.graphics.drawable.GradientDrawable()
+                bg.cornerRadius = ui.dp(16).toFloat()
+                if (q.kind == "conversa") {
+                    bg.orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                    bg.colors = intArrayOf(ui.accent, ui.accent2)
+                } else {
+                    bg.setColor(0x26FFFFFF)
+                }
+                box.background = bg
+                if (q.kind == "conversa") {
+                    val letter = ui.text(q.label.take(1).uppercase(), 20f, ui.dark, true)
+                    letter.gravity = android.view.Gravity.CENTER
+                    box.addView(letter, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                } else {
+                    val iv = android.widget.ImageView(host.activity)
+                    iv.setImageDrawable(com.gabriel.focotdah.device.Quicks.icon(host.activity, q))
+                    iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+                    box.addView(iv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                }
+                cell.addView(box, LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)))
+                val name = ui.text(q.label, 11f, ui.dim)
+                name.maxLines = 2
+                name.gravity = android.view.Gravity.CENTER
+                cell.addView(name, ui.lp(top = 6))
+                ui.press(cell)
+                cell.setOnClickListener { com.gabriel.focotdah.device.Quicks.open(host.activity, store, q) }
+                val cl = LinearLayout.LayoutParams(ui.dp(70), LinearLayout.LayoutParams.WRAP_CONTENT)
+                cl.rightMargin = ui.dp(4)
+                qr.addView(cell, cl)
+            }
+            hs.addView(qr)
+            qc.addView(hs)
+            col.addView(qc, ui.lp(top = 12))
+        }
+
         col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
 
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)

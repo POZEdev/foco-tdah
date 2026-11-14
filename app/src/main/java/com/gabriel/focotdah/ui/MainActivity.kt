@@ -32,6 +32,7 @@ class MainActivity : Activity(), Host {
     private var imeOpen = false
     private var currentView: View? = null
     private var voiceCallback: ((String) -> Unit)? = null
+    private var contactCallback: ((String, String) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -312,6 +313,16 @@ class MainActivity : Activity(), Host {
         }
     }
 
+    /** Escolher um contato. Sem pedir acesso aos contatos: o Android libera só o escolhido. */
+    fun pickContact(onPicked: (String, String) -> Unit) {
+        contactCallback = onPicked
+        try {
+            startActivityForResult(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), 78)
+        } catch (e: Exception) {
+            toast("Não deu para abrir os contatos.")
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -319,6 +330,17 @@ class MainActivity : Activity(), Host {
             val list = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             val text = if (list != null && list.isNotEmpty()) list[0] else null
             if (text != null) voiceCallback?.invoke(text)
+        }
+        val picked = data?.data
+        if (requestCode == 78 && resultCode == RESULT_OK && picked != null) {
+            try {
+                val P = android.provider.ContactsContract.CommonDataKinds.Phone
+                contentResolver.query(picked, arrayOf(P.DISPLAY_NAME, P.NUMBER), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) contactCallback?.invoke(c.getString(0) ?: "", c.getString(1) ?: "")
+                }
+            } catch (e: Exception) {
+                toast("Não deu para ler o contato.")
+            }
         }
     }
 

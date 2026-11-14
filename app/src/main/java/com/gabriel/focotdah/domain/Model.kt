@@ -31,6 +31,9 @@ data class Todo(
 /** Registro de uma atividade concluída. */
 data class DoneEntry(val id: String, val epochMs: Long, val minutes: Int, val title: String = "")
 
+/** Um atalho rápido da tela Hoje: conversa (WhatsApp), atalho de um app (luz, cena, câmera) ou o próprio app. */
+data class Quick(val kind: String, val pkg: String, val id: String, val label: String)
+
 /** Estado derivado do registro: o que já foi feito hoje, na semana e alguma vez, e o que foi remarcado. */
 data class DayState(
     val doneToday: Set<String>,

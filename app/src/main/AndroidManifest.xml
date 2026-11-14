@@ -16,6 +16,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <package android:name="com.anthropic.claude" />
+        <package android:name="com.whatsapp" />
     </queries>
 
     <application
@@ -41,6 +42,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- um app pede para fixar um atalho na tela inicial (luz, cena): vira atalho rápido do Foco -->
+        <activity
+            android:name=".ui.PinActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
             </intent-filter>
         </activity>
 

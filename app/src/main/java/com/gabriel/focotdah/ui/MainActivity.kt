@@ -334,8 +334,11 @@ class MainActivity : Activity(), Host {
         val picked = data?.data
         if (requestCode == 78 && resultCode == RESULT_OK && picked != null) {
             try {
-                val P = android.provider.ContactsContract.CommonDataKinds.Phone
-                contentResolver.query(picked, arrayOf(P.DISPLAY_NAME, P.NUMBER), null, null, null)?.use { c ->
+                val cols = arrayOf(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+                )
+                contentResolver.query(picked, cols, null, null, null)?.use { c ->
                     if (c.moveToFirst()) contactCallback?.invoke(c.getString(0) ?: "", c.getString(1) ?: "")
                 }
             } catch (e: Exception) {

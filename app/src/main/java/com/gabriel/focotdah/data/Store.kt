@@ -351,6 +351,23 @@ class Store(context: Context) {
         sp.edit().remove("todos").apply()
     }
 
+    /** 6.9, uma vez só: o inglês vira Duolingo (o livro está no Rio) e entra o exercício (3 vezes por semana). */
+    fun migrate69() {
+        if (sp.getBoolean("mig69", false)) return
+        val list = todos().map { t ->
+            if (t.id == "ingles") t.copy(title = "Inglês: Duolingo", minutes = 10, firstStep = "Abrir o Duolingo e fazer uma lição") else t
+        }.toMutableList()
+        if (list.none { it.id == "exercicio" }) {
+            list.add(Todo(
+                id = "exercicio", title = "Exercício: corrida ou calistenia", minutes = 20,
+                firstStep = "Calçar o tênis: corrida de 20 min ou calistenia de 15 (flexão, agachamento, prancha)",
+                kind = Kind.PRACTICE, offWork = true, priority = 4, timesPerWeek = 3
+            ))
+        }
+        saveTodos(list)
+        sp.edit().putBoolean("mig69", true).apply()
+    }
+
     private fun todoToJson(t: Todo): JSONObject {
         val days = JSONArray()
         for (d in t.days) days.put(d.value)
@@ -369,6 +386,7 @@ class Store(context: Context) {
         o.put("after", t.afterId ?: "")
         o.put("prio", t.priority)
         o.put("on", t.active)
+        o.put("tpw", t.timesPerWeek)
         return o
     }
 
@@ -392,7 +410,8 @@ class Store(context: Context) {
             offWork = o.getBoolean("off"),
             afterId = if (after.isEmpty()) null else after,
             priority = o.getInt("prio"),
-            active = o.getBoolean("on")
+            active = o.getBoolean("on"),
+            timesPerWeek = o.optInt("tpw", 0)
         )
     }
 

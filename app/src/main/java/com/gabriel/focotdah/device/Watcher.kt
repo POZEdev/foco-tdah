@@ -183,13 +183,16 @@ object Watcher {
         } catch (e: Exception) { }
     }
 
-    /** O app que está na frente agora (pelo último evento dos últimos 10 min), ou null sem o Acesso ao uso. */
+    /**
+     * O app que está na frente agora (pelo último evento das últimas 6 horas), ou null sem o Acesso ao uso.
+     * Antes olhava só 10 min: num tempo de 10 min ou mais, o app "sumia" e a trava do fim do tempo não aparecia.
+     */
     fun foreground(c: Context): String? {
         if (!accessOn(c)) return null
         return try {
             val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
-            val ev = usm.queryEvents(now - 600_000, now)
+            val ev = usm.queryEvents(now - 6 * 3_600_000L, now)
             var top: String? = null
             var t = 0L
             val e = UsageEvents.Event()

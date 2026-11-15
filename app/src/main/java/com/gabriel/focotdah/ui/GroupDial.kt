@@ -46,6 +46,8 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
         color = 0x33FFFFFF
     }
     private val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val letterP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private var lastT = 0L
     private val box = RectF()
     private var anim: ValueAnimator? = null
     private var downX = 0f
@@ -80,7 +82,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (118f * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (140f * d).toInt())
     }
 
     private fun wrap(i: Int): Int {
@@ -125,7 +127,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
 
         // régua: anda junto com os grupos (5 risquinhos por grupo) e ondula sob o dedo
         val sp = step() / 5f
-        val baseY = height - 8f * d
+        val baseY = height - 26f * d
         val first = floor(pos * 5f - cx / sp).toInt() - 1
         val last = ceil(pos * 5f + cx / sp).toInt() + 1
         for (j in first..last) {
@@ -142,6 +144,16 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
             tickP.color = ui.ink
             tickP.alpha = (255f * (0.22f + 0.6f * near01) * (if (major) 1f else 0.7f)).toInt()
             c.drawLine(x, baseY - h, x, baseY, tickP)
+            // inicial do grupo embaixo de cada risco maior
+            if (major) {
+                val gi = wrap(Math.floorDiv(j, 5))
+                val center = abs(x - cx) < sp * 2.5f
+                letterP.textSize = (if (center) 14f else 12f) * d
+                letterP.isFakeBoldText = center
+                letterP.color = if (center) ui.accent else ui.ink
+                letterP.alpha = if (center) 255 else (255f * (0.3f + 0.6f * near01)).toInt()
+                c.drawText(labels[gi].take(1).uppercase(), x, height - 6f * d, letterP)
+            }
         }
         tickP.color = ui.accent
         tickP.alpha = 255
@@ -156,6 +168,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                 anim?.cancel()
                 downX = e.x
                 lastX = e.x
+                lastT = e.eventTime
                 dragging = false
                 touchX = e.x
                 vt?.recycle()
@@ -169,9 +182,14 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                 touchX = e.x
                 if (!dragging && abs(e.x - downX) > slop) dragging = true
                 if (dragging) {
-                    // arrastar anda o dobro do que se vê: dá para passar por vários grupos de uma vez
-                    pos -= (e.x - lastX) / (step() * 0.45f)
+                    // movimento progressivo: devagar acompanha o dedo; rápido acelera (até 5 grupos por passo)
+                    val dx = e.x - lastX
+                    val dt = (e.eventTime - lastT).coerceAtLeast(1L)
+                    val speed = abs(dx) / dt / d
+                    val gain = 1f + (speed / 0.6f).coerceAtMost(4f)
+                    pos -= dx / step() * gain
                     lastX = e.x
+                    lastT = e.eventTime
                     val t = pos.roundToInt()
                     if (t != lastTick) {
                         lastTick = t

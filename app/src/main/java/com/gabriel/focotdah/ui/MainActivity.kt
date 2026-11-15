@@ -44,6 +44,7 @@ class MainActivity : Activity(), Host {
             } catch (e: Exception) { /* sem desfoque neste aparelho */ }
         }
         Device.ensureChannel(this)
+        store.migrate69()
 
         container = FrameLayout(this)
         dock = android.widget.LinearLayout(this)

@@ -451,6 +451,11 @@ class HomeScreen(host: Host) : Screen(host) {
         store.activeId = t.id
         store.activeUntil = System.currentTimeMillis() + t.minutes * 60_000L
         Device.scheduleTimeUp(host.activity, t.title, t.minutes)
+        // inglês pelo Duolingo: Começar já abre o app, sem pedir objetivo
+        if (t.title.contains("Duolingo", ignoreCase = true) && Device.appIcon(host.activity, "com.duolingo") != null) {
+            com.gabriel.focotdah.device.Quicks.open(host.activity, store, com.gabriel.focotdah.domain.Quick("app", "com.duolingo", "", "Duolingo"))
+            return
+        }
         host.toast(Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar.")
         host.reload()
     }

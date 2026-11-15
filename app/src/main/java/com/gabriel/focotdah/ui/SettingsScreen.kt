@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.10", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.11", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -211,6 +211,14 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             store.grouped = !store.grouped
             host.reload()
         }, ui.lp(top = 10))
+        // ordem dos grupos e dos apps na roda
+        appsCard.addView(ui.pill(if (store.groupOrder == 1) "Ordem na roda: mais usados e recentes" else "Ordem na roda: alfabética", small = true) {
+            store.groupOrder = if (store.groupOrder == 1) 0 else 1
+            host.reload()
+        }, ui.lp(top = 10))
+        if (store.groupOrder == 1) {
+            appsCard.addView(ui.text("Grupos e apps em ordem de uso nos últimos 14 dias; o que foi usado hoje sobe. Precisa do Acesso ao uso.", 12f, ui.faint), ui.lp(top = 6))
+        }
         root.addView(appsCard, ui.lp(top = 16))
 
         val gc = ui.card(padDp = 20)

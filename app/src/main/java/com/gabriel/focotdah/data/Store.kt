@@ -623,6 +623,11 @@ class Store(context: Context) {
         saveQuicks(quicks().filter { !(it.kind == q.kind && it.pkg == q.pkg && it.id == q.id) })
     }
 
+    /** Ordem dos grupos e dos apps na roda: 0 = alfabética, 1 = mais usados e mais recentes. */
+    var groupOrder: Int
+        get() = sp.getInt("groupOrder", 0)
+        set(v) { sp.edit().putInt("groupOrder", v).apply() }
+
     /** Dicas de gesto: aparecem nas primeiras vezes e depois somem. */
     fun hintCount(key: String): Int = sp.getInt("hint_" + key, 0)
 

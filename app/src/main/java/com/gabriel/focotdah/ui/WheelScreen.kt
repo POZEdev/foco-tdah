@@ -32,8 +32,17 @@ class WheelScreen(host: Host) : Screen(host) {
             val gi = groups.of(it.pkg)
             !Rules.isHidden(gi.base, mode, work) || gi.key in AppsScreen.shown
         }
-        val present = groups.all().filter { gi -> visible.any { groups.of(it.pkg).key == gi.key } }
-        val order = groups.all().map { it.key }
+        // ordem: alfabética (padrão) ou mais usados e mais recentes (Ajustes › Grupos e apps)
+        val byUse = store.groupOrder == 1
+        val score: Map<String, Double> = if (byUse) com.gabriel.focotdah.device.UsageRank.scores(host.activity) else emptyMap()
+        val collator = java.text.Collator.getInstance(java.util.Locale("pt", "BR"))
+        val found = groups.all().filter { gi -> visible.any { groups.of(it.pkg).key == gi.key } }
+        val present = if (byUse) {
+            found.sortedByDescending { gi -> visible.filter { groups.of(it.pkg).key == gi.key }.sumOf { score[it.pkg] ?: 0.0 } }
+        } else {
+            found.sortedWith(compareBy(collator) { it.label })
+        }
+        val order = present.map { it.key }
         val land = ui.landscape()
         // sem "Todos" em pé: abre no último grupo usado (ou no primeiro)
         if (selectedKey == null) selectedKey = store.wheelGroup
@@ -75,7 +84,7 @@ class WheelScreen(host: Host) : Screen(host) {
                 visible.filter { it.label.lowercase().contains(q) }.sortedBy { it.label.lowercase() }
             } else visible
                 .filter { selectedKey == null || groups.of(it.pkg).key == selectedKey }
-                .sortedWith(compareBy({ order.indexOf(groups.of(it.pkg).key) }, { it.label.lowercase() }))
+                .sortedWith(compareBy({ order.indexOf(groups.of(it.pkg).key) }, { -(score[it.pkg] ?: 0.0) }, { it.label.lowercase() }))
             val items = list.map { a ->
                 val gi = groups.of(a.pkg)
                 val lim = store.limit(a.pkg)

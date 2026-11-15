@@ -349,27 +349,21 @@ class MainActivity : Activity(), Host {
     }
 
     /**
-     * Botão do Claude: se o grupo da IA está escondido agora (modo foco no trabalho), sugere guardar
-     * a ideia na lâmpada; dá para abrir mesmo assim, passando pela pergunta do objetivo.
+     * Botão do Claude no menu: abre liberado (sem pedir objetivo e sem a pausa do foco),
+     * mas com o tempo contando; quando acaba, a trava do fim do tempo aparece como nos outros apps.
      */
     private fun openClaudeGated() {
         val pkg = "com.anthropic.claude"
-        val g = com.gabriel.focotdah.data.Groups(store).of(pkg).base
-        val t = Today(store)
-        if (!com.gabriel.focotdah.domain.Rules.isHidden(g, t.mode(), t.work())) {
-            Device.openClaude(this, store.claudeLink)
-            return
-        }
-        ui.dialog { box, d ->
-            box.addView(ui.text("IA em pausa no foco", 20f, ui.ink, true))
-            box.addView(ui.text("Até o fim do trabalho, ideias vão para a lâmpada. Mais tarde você leva tudo de uma vez para o Claude.", 14f, ui.dim), ui.lp(top = 8))
-            box.addView(ui.pill("Guardar a ideia", accent = true) { d.dismiss(); Dialogs.idea(this) }, ui.lp(top = 16))
-            box.addView(ui.pill("Abrir mesmo assim", small = true) {
-                d.dismiss()
-                val app = Device.listApps(this).firstOrNull { it.pkg == pkg }
-                if (app != null) Dialogs.purpose(this, app, g, true, store.limit(pkg))
-            }, ui.lp(top = 10))
-        }
+        val min = store.limit(pkg)?.takeIf { it > 0 } ?: 10
+        store.sessionApp?.let { Device.cancelTimeUp(this, it) }
+        Device.scheduleTimeUp(this, "Claude", min)
+        store.sessionApp = "Claude"
+        store.sessionStart = System.currentTimeMillis()
+        store.sessionPkg = pkg
+        store.sessionGoal = "Claude"
+        store.sessionNext = null
+        com.gabriel.focotdah.device.Live.show(this, pkg, "Claude", "Claude", min)
+        Device.openClaude(this, store.claudeLink)
     }
 
     // ---------- menu fixo ----------

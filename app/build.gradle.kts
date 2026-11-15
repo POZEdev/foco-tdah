@@ -11,8 +11,8 @@ android {
         applicationId = "com.gabriel.focotdah"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "6.8"
+        versionCode = 34
+        versionName = "6.9"
     }
 
     signingConfigs {

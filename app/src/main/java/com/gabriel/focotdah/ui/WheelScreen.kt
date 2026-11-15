@@ -47,6 +47,10 @@ class WheelScreen(host: Host) : Screen(host) {
 
         val title = ui.row()
         title.addView(ui.text("Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
+        // microfone único: "YouTube, culto de hoje" ou "ideia, ..."
+        val micLp = ui.lpWrap()
+        micLp.rightMargin = ui.dp(8)
+        title.addView(ui.pill("🎙", accent = true, small = true) { VoiceOpen.start(host) }, micLp)
         var onLens: () -> Unit = {}
         val lensBtn = ui.iconButton(ui.lens(), size = 18, pad = 8) { onLens() }
         val lensLp = ui.lpWrap()

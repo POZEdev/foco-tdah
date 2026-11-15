@@ -25,7 +25,9 @@ data class Todo(
     val offWork: Boolean = false,
     val afterId: String? = null,
     val priority: Int = 5,
-    val active: Boolean = true
+    val active: Boolean = true,
+    /** Meta semanal sem dia fixo (ex.: 3 vezes por semana). 0 = sem meta. */
+    val timesPerWeek: Int = 0
 )
 
 /** Registro de uma atividade concluída. */
@@ -39,7 +41,9 @@ data class DayState(
     val doneToday: Set<String>,
     val doneThisWeek: Set<String>,
     val doneEver: Set<String>,
-    val skipUntil: Map<String, Long>
+    val skipUntil: Map<String, Long>,
+    /** Quantas vezes cada atividade foi feita nesta semana. */
+    val weekCount: Map<String, Int> = emptyMap()
 )
 
 /** Atividades iniciais do Gabriel. Dias e janelas são suposições a ajustar com o uso. */
@@ -77,9 +81,14 @@ object Defaults {
             kind = Kind.TASK, once = true, offWork = true, priority = 2
         ),
         Todo(
-            id = "ingles", title = "Inglês com o livro físico", minutes = 15,
-            firstStep = "Abrir o livro na página marcada e ler o primeiro item",
+            id = "ingles", title = "Inglês: Duolingo", minutes = 10,
+            firstStep = "Abrir o Duolingo e fazer uma lição",
             kind = Kind.PRACTICE, offWork = true, priority = 3
+        ),
+        Todo(
+            id = "exercicio", title = "Exercício: corrida ou calistenia", minutes = 20,
+            firstStep = "Calçar o tênis: corrida de 20 min ou calistenia de 15 (flexão, agachamento, prancha)",
+            kind = Kind.PRACTICE, offWork = true, priority = 4, timesPerWeek = 3
         ),
         Todo(
             id = "pais", title = "Ligar para os pais na França (vídeo)", minutes = 30,

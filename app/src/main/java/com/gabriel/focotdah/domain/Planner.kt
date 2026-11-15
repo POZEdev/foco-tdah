@@ -24,17 +24,23 @@ object Planner {
         val doneToday = mutableSetOf<String>()
         val doneWeek = mutableSetOf<String>()
         val doneEver = mutableSetOf<String>()
+        val weekCount = HashMap<String, Int>()
         for (e in log) {
             val d = Instant.ofEpochMilli(e.epochMs).atZone(zone).toLocalDate()
             doneEver.add(e.id)
-            if (!d.isBefore(monday)) doneWeek.add(e.id)
+            if (!d.isBefore(monday)) {
+                doneWeek.add(e.id)
+                weekCount[e.id] = (weekCount[e.id] ?: 0) + 1
+            }
             if (d == today) doneToday.add(e.id)
         }
-        return DayState(doneToday, doneWeek, doneEver, skip)
+        return DayState(doneToday, doneWeek, doneEver, skip, weekCount)
     }
 
     fun isDone(t: Todo, st: DayState): Boolean = when {
         t.once -> t.id in st.doneEver
+        // meta semanal (ex.: 3 vezes): some no dia em que foi feita e na semana em que a meta foi batida
+        t.timesPerWeek > 0 -> t.id in st.doneToday || (st.weekCount[t.id] ?: 0) >= t.timesPerWeek
         t.perWeek -> t.id in st.doneThisWeek
         else -> t.id in st.doneToday
     }

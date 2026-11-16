@@ -25,7 +25,7 @@ import kotlin.math.abs
 /**
  * Por cima dos apps de distração (nunca de bancos ou apps livres):
  * 1) o objetivo flutuante, translúcido, com o tempo que falta; um toque encolhe para só o tempo;
- *    segurar abre "trocar o objetivo" e "encerrar";
+ *    o ✔ termina com calma; segurar abre "trocar o objetivo", "+5 min" e "terminei";
  * 2) a bolinha da flor com o número de avisos guardados; um toque abre a central.
  * Os dois podem ser arrastados para cima e para baixo.
  */
@@ -99,7 +99,7 @@ object Floaters {
 
     /** Arrastar na vertical; um toque sem arrastar chama [onTap]. */
     @SuppressLint("ClickableViewAccessibility")
-    private fun draggable(c: Context, v: View, onMoved: (Int) -> Unit, onLong: (() -> Unit)? = null, onTap: () -> Unit) {
+    private fun draggable(c: Context, v: View, onMoved: (Int) -> Unit, onLong: (() -> Unit)? = null, onTap: (Float) -> Unit) {
         var downY = 0f
         var startY = 0
         var moved = false
@@ -118,7 +118,7 @@ object Floaters {
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
                     // segurar (meio segundo) abre as opções; tocar só encolhe
-                    if (onLong != null && e.eventTime - e.downTime > 500) onLong() else onTap()
+                    if (onLong != null && e.eventTime - e.downTime > 500) onLong() else onTap(e.x)
                 }
             }
             true
@@ -160,11 +160,27 @@ object Floaters {
             val tl = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             tl.leftMargin = dp(c, 12)
             row.addView(tt, tl)
+            // ✔ sempre visível: terminei (fecha o ciclo com calma e guarda o tempo que sobrou)
+            val ok = TextView(c)
+            ok.text = "✔"
+            ok.setTextColor(Color.parseColor("#1A1A1F"))
+            ok.textSize = 13f
+            ok.gravity = Gravity.CENTER
+            ok.setTypeface(null, Typeface.BOLD)
+            ok.background = glass(c, 12, Color.parseColor("#F5A9C8"))
+            ok.setPadding(dp(c, 8), dp(c, 2), dp(c, 8), dp(c, 2))
+            val okl = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            okl.leftMargin = dp(c, 12)
+            row.addView(ok, okl)
             gt.visibility = if (compact) View.GONE else View.VISIBLE
             if (goalY < 0) goalY = dp(c, 44)
-            draggable(c, row, { goalY = it }, { Cover.showGoalMenu(c, pkg, label) }) {
-                compact = !compact
-                gt.visibility = if (compact) View.GONE else View.VISIBLE
+            draggable(c, row, { goalY = it }, { Cover.showGoalMenu(c, pkg, label) }) { x ->
+                if (x >= ok.left - dp(c, 4)) {
+                    Cover.finish(c, pkg, label)
+                } else {
+                    compact = !compact
+                    gt.visibility = if (compact) View.GONE else View.VISIBLE
+                }
             }
             wm(c).addView(row, params(c, Gravity.TOP or Gravity.CENTER_HORIZONTAL, goalY))
             goalView = row

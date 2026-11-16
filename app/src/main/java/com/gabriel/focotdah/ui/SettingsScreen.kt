@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.12", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.13", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -347,6 +347,16 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
 
         val more = ui.card(padDp = 20)
         more.addView(ui.text("Outros", 13f, ui.dim))
+        val homeUnlock = com.gabriel.focotdah.data.AssistantPrefs.homeOnUnlock(host.activity)
+        more.addView(ui.pill("Ao desbloquear, ir para o Hoje: " + (if (homeUnlock) "ligado" else "desligado"), accent = homeUnlock, small = true) {
+            com.gabriel.focotdah.data.AssistantPrefs.setHomeOnUnlock(host.activity, !homeUnlock)
+            host.reload()
+        }, ui.lp(top = 10))
+        val speaks = com.gabriel.focotdah.data.AssistantPrefs.speaks(host.activity)
+        more.addView(ui.pill("Assistente fala em voz alta: " + (if (speaks) "ligado" else "desligado"), accent = speaks, small = true) {
+            com.gabriel.focotdah.data.AssistantPrefs.setSpeaks(host.activity, !speaks)
+            host.reload()
+        }, ui.lp(top = 10))
         more.addView(ui.pill("Previsão do tempo: " + store.weatherCity, small = true) {
             val names = com.gabriel.focotdah.domain.Weather.CITIES.map { it.name }
             ui.listDialog("Cidade da previsão", names) { i ->

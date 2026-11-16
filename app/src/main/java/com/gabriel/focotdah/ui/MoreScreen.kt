@@ -15,12 +15,15 @@ class MoreScreen(host: Host) : Screen(host) {
         root.addView(head, ui.lp(bottom = 8))
 
         val nHeld = store.held().size
-        root.addView(item("Avisos", if (nHeld > 0) nHeld.toString() + " guardados para ver quando você decidir" else "Notificações guardadas em vez de interromper", "notices"), ui.lp(top = 12))
+        root.addView(item("Avisos", if (nHeld > 0) "Há avisos guardados para ver quando você decidir" else "Notificações guardadas em vez de interromper", "notices"), ui.lp(top = 12))
         root.addView(item("Fim de dia", "O que você fez hoje e o que fica para amanhã", "endday"), ui.lp(top = 12))
         root.addView(item("Tarefas", "Criar, editar, pausar e remarcar o que você planejou", "tasks"), ui.lp(top = 12))
         root.addView(item("Semana e mês", "O que você fez, o tempo do mês e as ideias guardadas", "week"), ui.lp(top = 12))
         root.addView(action("Atualizar o Foco", "Abre o Obtainium para baixar a versão nova", true, {
             if (!com.gabriel.focotdah.device.Device.openUpdater(host.activity)) host.toast("Obtainium não encontrado.")
+        }), ui.lp(top = 12))
+        root.addView(action("Conversar com o Claude", "Para editar o app. Sempre liberado, com o tempo contando", false, {
+            (host.activity as? MainActivity)?.openClaudeGated()
         }), ui.lp(top = 12))
         root.addView(item("Configurações", "Horário de trabalho, modo e tela inicial", "settings"), ui.lp(top = 12))
 

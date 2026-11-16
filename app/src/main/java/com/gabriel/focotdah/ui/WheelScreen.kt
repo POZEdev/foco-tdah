@@ -56,21 +56,10 @@ class WheelScreen(host: Host) : Screen(host) {
 
         val title = ui.row()
         title.addView(ui.text("Apps", 22f, ui.ink, true), ui.lp(weight = 1f))
-        // microfone único: "YouTube, culto de hoje" ou "ideia, ..."
-        val micLp = ui.lpWrap()
-        micLp.rightMargin = ui.dp(8)
-        title.addView(ui.pill("🎙", accent = true, small = true) { VoiceOpen.start(host) }, micLp)
         var onLens: () -> Unit = {}
-        val lensBtn = ui.iconButton(ui.lens(), size = 18, pad = 8) { onLens() }
-        val lensLp = ui.lpWrap()
-        lensLp.rightMargin = ui.dp(8)
-        title.addView(lensBtn, lensLp)
-        if (!land) {
-            title.addView(ui.pill("Lista", small = true) { host.open("apps") }, ui.lpWrap())
-            val aj = ui.lpWrap()
-            aj.leftMargin = ui.dp(8)
-            title.addView(ui.pill("Ajustes", small = true) { host.open("settings") }, aj)
-        }
+        // seletor roda / lista e a lupa (o microfone e os Ajustes saíram: o assistente fica no menu)
+        title.addView(AppsSeg.view(host, false), ui.lpWrap().also { it.rightMargin = ui.dp(8) })
+        title.addView(ui.iconButton(Icons(ui).view("lens", ui.ink), size = 20, pad = 8) { onLens() }, ui.lpWrap())
         side.addView(title, ui.lp())
 
         val wheel = WheelView(host.activity, ui, store.iconMode != 0)
@@ -134,8 +123,6 @@ class WheelScreen(host: Host) : Screen(host) {
         }
 
         if (land) {
-            side.addView(ui.pill("Lista de apps", small = true) { host.open("apps") }, ui.lp(top = 8))
-            side.addView(ui.pill("Ajustes", small = true) { host.open("settings") }, ui.lp(top = 8))
             val sv = ScrollView(host.activity)
             sv.isVerticalScrollBarEnabled = false
             sv.tag = "noswipe"
@@ -146,26 +133,39 @@ class WheelScreen(host: Host) : Screen(host) {
             wp.leftMargin = ui.dp(12)
             root.addView(wheel, wp)
         } else {
-            // roda pequena dos grupos em cima; a roda grande dos apps embaixo
-            val dial = GroupDial(host.activity, ui)
-            val startIdx = present.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-            // a roda dos grupos dá a volta sem fim; a régua embaixo dela mostra que dá para arrastar
-            dial.setLabels(present.map { it.label }, startIdx) { i ->
-                selectedKey = present[i].key
-                store.wheelGroup = present[i].key
-                load(false)
+            // grupos numa fileira vertical à esquerda; a roda dos apps ocupa o resto
+            val railCol = ui.column()
+            fun rail() {
+                railCol.removeAllViews()
+                for (gi in present) {
+                    val p = ui.pill(gi.label, accent = selectedKey == gi.key, small = true) {
+                        selectedKey = gi.key
+                        store.wheelGroup = gi.key
+                        rail()
+                        load(false)
+                    }
+                    p.maxLines = 1
+                    p.ellipsize = android.text.TextUtils.TruncateAt.END
+                    p.setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
+                    railCol.addView(p, ui.lp(bottom = 6))
+                }
             }
-            dialView = dial
-            root.addView(dial, ui.lp(top = 6))
-            val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            wp.topMargin = ui.dp(4)
-            root.addView(wheel, wp)
-            // dica de gesto: só nas primeiras vezes, depois some e libera espaço
-            if (store.hintCount("wheel") < 5) {
-                store.bumpHint("wheel")
-                root.addView(ui.text("Arraste a régua para trocar de grupo · gire a roda dos apps", 12f, ui.faint), ui.lp(top = 4))
-            }
+            rail()
+            val railSv = ScrollView(host.activity)
+            railSv.isVerticalScrollBarEnabled = false
+            railSv.tag = "noswipe"
+            railSv.addView(railCol, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            dialView = railSv
+            val body = ui.row()
+            body.addView(railSv, LinearLayout.LayoutParams(ui.dp(88), ViewGroup.LayoutParams.MATCH_PARENT))
+            val wp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            wp.leftMargin = ui.dp(8)
+            body.addView(wheel, wp)
+            val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            bl.topMargin = ui.dp(10)
+            root.addView(body, bl)
         }
+
         load(true)
 
         if (animate) ui.appear(root)

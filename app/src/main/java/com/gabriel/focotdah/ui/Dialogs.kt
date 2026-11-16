@@ -17,7 +17,7 @@ object Dialogs {
      * microfone para o objetivo. No YouTube e no Mercado Livre o objetivo vira a pesquisa (menos com [noSearch]).
      */
     fun purpose(host: Host, app: AppInfo, group: Group, hidden: Boolean, limit: Int? = null,
-                prefill: String = "", auto: Boolean = false, listen: Boolean = false, noSearch: Boolean = false) {
+                prefill: String = "", auto: Boolean = false, listen: Boolean = false, noSearch: Boolean = false, autoMin: Int? = null) {
         val ui = host.ui
         val next = Today(host.store).queue().firstOrNull()
         val handler = Handler(Looper.getMainLooper())
@@ -83,7 +83,7 @@ object Dialogs {
                 }
             }
 
-            val short = if (limit != null && limit > 0) limit else if (Rules.needsPurpose(group, false)) 10 else 5
+            val short = autoMin ?: (if (limit != null && limit > 0) limit else if (Rules.needsPurpose(group, false)) 10 else 5)
             // 5, 10, 15 ou 20 min: tocar num deles já abre; o padrão do app fica em destaque
             val chips = ArrayList<android.view.View>()
             val r = ui.row()

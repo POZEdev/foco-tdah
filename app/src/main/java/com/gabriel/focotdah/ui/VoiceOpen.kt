@@ -29,7 +29,7 @@ object VoiceOpen {
             val g = Groups(host.store).of(a.pkg).base
             val lim = host.store.limit(a.pkg)
             val today = Today(host.store)
-            val needs = Rules.entryFor(g, host.store.purposeAll, lim) == Entry.PURPOSE && host.store.recentGoal(a.pkg) == null
+            val needs = Rules.gate(a.pkg, Rules.entryFor(g, host.store.purposeAll, lim), lim, host.store.commLiberated()) == Entry.PURPOSE && host.store.recentGoal(a.pkg) == null
             if (needs) {
                 Dialogs.purpose(host, a, g, Rules.isHidden(g, today.mode(), today.work()), lim,
                     prefill = said.purpose, auto = true, listen = said.purpose.isBlank(), noSearch = said.justOpen)

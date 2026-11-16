@@ -208,6 +208,11 @@ class MainActivity : Activity(), Host {
         store.closeGoal(System.currentTimeMillis())
         val app = store.sessionApp ?: return
         val minutes = ((System.currentTimeMillis() - store.sessionStart) / 60_000L).toInt()
+        // registra o uso (previsto x real) para os avisos rápidos que vêm depois
+        if (store.sessionStart > 0L && minutes in 0..600) {
+            val planned = if (store.sessionEnd > store.sessionStart) ((store.sessionEnd - store.sessionStart) / 60_000L).toInt() else 0
+            store.logSession(app, planned, minutes, store.sessionStart)
+        }
         Device.cancelTimeUp(this, app)
         com.gabriel.focotdah.device.Live.hide(this)
         store.sessionApp = null

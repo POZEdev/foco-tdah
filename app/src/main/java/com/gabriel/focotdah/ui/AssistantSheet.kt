@@ -78,6 +78,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private lateinit var wave: Wave
     private lateinit var input: android.widget.EditText
     private lateinit var speakerPill: TextView
+    private lateinit var shortcuts: LinearLayout
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -160,6 +161,11 @@ class AssistantSheet private constructor(private val host: Host, private val typ
 
         hint = ui.text("", 13f, ui.faint)
         box.addView(hint, ui.lp(top = 10))
+
+        // atalhos: os mesmos comandos, num toque (mudam conforme o momento)
+        shortcuts = ui.column()
+        box.addView(shortcuts, ui.lp(top = 12))
+        buildShortcuts()
 
         val bottom = ui.row()
         bottom.gravity = Gravity.CENTER_VERTICAL
@@ -342,6 +348,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         if (closed) return
         phrase.text = "“" + text + "”"
         if (mode == Mode.IDEA) { dictate(text); return }
+        if (mode == Mode.FREE && quickCommand(text)) return
         val apps = Device.listApps(act)
         val ask = Assistant.parse(
             text, apps.map { Pair(it.pkg, it.label) },
@@ -450,6 +457,85 @@ class AssistantSheet private constructor(private val host: Host, private val typ
                 say(Phrases.say("unknown", seed), true)
             }
         }
+    }
+
+    // ---------- atalhos e comandos rápidos ----------
+    private fun buildShortcuts() {
+        shortcuts.removeAllViews()
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        fun add(label: String, f: () -> Unit) { items.add(Pair(label, f)) }
+        if (store.activeId != null) {
+            add("✔ Concluí") { finishTask(null) }
+            add("＋5 min") { extend(5) }
+            add("Parar") { stopTask() }
+        } else {
+            val next = Today(store).queue().firstOrNull()
+            if (next != null) add("▶ Começar a próxima") { startTask(next.id) }
+        }
+        add("＋ Nova tarefa") { close(); host.open("edit:") }
+        add("Todas as tarefas") { close(); host.open("tasks") }
+        add("Anotar ideia") {
+            mode = Mode.IDEA
+            ideaBuf = StringBuilder()
+            hint.text = "Fale a ideia. Diga “pronto” no fim."
+            say(Phrases.say("idea_mode", seed), true)
+        }
+        add(if (Today(store).baby()) "Bebê: desligar" else "Bebê: ligar") {
+            val turnOn = !Today(store).baby()
+            store.babyUntil = if (turnOn) System.currentTimeMillis() + 2 * 60 * 60_000L else 0L
+            host.reload()
+            finish(if (turnOn) Phrases.say("baby_on", seed) else Phrases.say("baby_off", seed))
+        }
+        var i = 0
+        while (i < items.size) {
+            val r = ui.row()
+            for (k in i until minOf(i + 2, items.size)) {
+                val item = items[k]
+                r.addView(ui.pill(item.first, small = true) { stopTts(); item.second() }, ui.lp(weight = 1f, end = if (k == i && i + 1 < items.size) 8 else 0))
+            }
+            shortcuts.addView(r, ui.lp(top = if (i == 0) 0 else 8))
+            i += 2
+        }
+    }
+
+    /** Frases curtas que não precisam de conversa: mais tempo, o que tenho hoje, editar ou apagar tarefa. */
+    private fun quickCommand(text: String): Boolean {
+        val t = text.lowercase(Locale("pt", "BR"))
+        val more = Regex("(?:mais|\\+)\\s*(\\d{1,3})\\s*(?:min|minutos)").find(t)
+        if (more != null || t.contains("mais cinco minutos") || t.contains("mais dez minutos")) {
+            val n = more?.groupValues?.get(1)?.toIntOrNull() ?: (if (t.contains("dez")) 10 else 5)
+            extend(n)
+            return true
+        }
+        if (t.contains("todas as tarefas") || t.contains("ver tarefas") || t.contains("minhas tarefas")) { go("tasks"); return true }
+        if (Regex("(?:editar|apagar|excluir|remover|mudar|adiar) (?:a |uma |essa )?tarefa").containsMatchIn(t)) {
+            say("Abrindo as tarefas. Lá você edita, apaga e remarca.", false)
+            handler.postDelayed({ close(); host.open("tasks") }, 1400)
+            return true
+        }
+        if (Regex("o que (?:eu )?(?:tenho|falta|vem)").containsMatchIn(t)) { listToday(); return true }
+        return false
+    }
+
+    private fun extend(n: Int) {
+        val id = store.activeId
+        if (id == null) { say("Não tem tarefa em andamento para estender.", false); return }
+        val t = store.todos().firstOrNull { it.id == id }
+        store.activeUntil = store.activeUntil + n * 60_000L
+        if (store.commFreeUntil > 0L) store.commFreeUntil = store.activeUntil
+        val left = ((store.activeUntil - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(1)
+        val name = t?.title ?: "Tarefa"
+        Device.cancelTimeUp(act, name)
+        Device.scheduleTimeUp(act, name, left)
+        host.reload()
+        finish("Mais " + n + " minutos. Faltam " + left + ".")
+    }
+
+    private fun listToday() {
+        val q = Today(store).queue()
+        if (q.isEmpty()) { say("Nada na fila agora.", false); return }
+        val names = q.take(3).joinToString(", ") { it.title }
+        say("Na fila: " + names + (if (q.size > 3) " e mais " + (q.size - 3) + "." else "."), false)
     }
 
     private fun chat(k: String) {

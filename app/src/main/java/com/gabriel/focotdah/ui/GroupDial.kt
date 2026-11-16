@@ -182,11 +182,11 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                 touchX = e.x
                 if (!dragging && abs(e.x - downX) > slop) dragging = true
                 if (dragging) {
-                    // movimento progressivo: devagar acompanha o dedo; rápido acelera (até 5 grupos por passo)
+                    // movimento progressivo e calmo: devagar o dedo anda mais que a roda (dá para parar em 1 ou 2 grupos); rápido acelera pouco
                     val dx = e.x - lastX
                     val dt = (e.eventTime - lastT).coerceAtLeast(1L)
                     val speed = abs(dx) / dt / d
-                    val gain = 1f + (speed / 0.6f).coerceAtMost(4f)
+                    val gain = 0.6f + (speed / 1.2f).coerceAtMost(1.2f)
                     pos -= dx / step() * gain
                     lastX = e.x
                     lastT = e.eventTime
@@ -207,7 +207,7 @@ class GroupDial(context: Context, private val ui: Ui) : View(context), SwipeGuar
                 touchX = -1f
                 if (dragging) {
                     // jogou com força: continua girando um pouco antes de parar
-                    val fling = (-vx / (step() * 0.45f) * 0.25f).coerceIn(-6f, 6f)
+                    val fling = (-vx / (step() * 0.45f) * 0.25f).coerceIn(-2f, 2f)
                     snapTo((pos + fling).roundToInt(), if (abs(fling) > 0.6f) 420L else 180L)
                 } else {
                     snapTo((pos + (e.x - width / 2f) / step()).roundToInt(), 180L)

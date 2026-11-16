@@ -7,7 +7,7 @@ object AssistantPrefs {
     private fun sp(c: Context) = c.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 
     /** O assistente responde em voz alta (só depois de tocar no botão). */
-    fun speaks(c: Context): Boolean = sp(c).getBoolean("speaks", true)
+    fun speaks(c: Context): Boolean = sp(c).getBoolean("speaks", false)
     fun setSpeaks(c: Context, v: Boolean) { sp(c).edit().putBoolean("speaks", v).apply() }
 
     /** Ao desbloquear a tela, abre o Hoje em vez de voltar ao app que estava aberto. */

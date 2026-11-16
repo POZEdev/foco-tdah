@@ -22,6 +22,9 @@ object Dialogs {
         val next = Today(host.store).queue().firstOrNull()
         val handler = Handler(Looper.getMainLooper())
         val searchApp = app.pkg == "com.google.android.youtube" || app.pkg == com.gabriel.focotdah.device.Links.ML
+        // tempo que sobrou da última vez (só de hoje, só deste app): entra além do tempo escolhido
+        val day = java.time.LocalDate.now().toEpochDay()
+        val saved = host.store.savedMinutes(app.pkg, day)
         ui.dialog { box, d ->
             box.addView(ui.text(app.label, 22f, ui.ink, true))
             val status = ui.text("", 14f, ui.dim)
@@ -31,6 +34,9 @@ object Dialogs {
             }
             if (next != null) {
                 box.addView(ui.text("Esse tempo sai de: " + next.title, 13f, ui.faint), ui.lp(top = 6))
+            }
+            if (saved > 0) {
+                box.addView(ui.text("⏳ " + saved + " min guardados de hoje. Entram além do tempo escolhido.", 13f, ui.ok), ui.lp(top = 6))
             }
             val inRow = ui.row()
             inRow.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -48,12 +54,14 @@ object Dialogs {
             var autoOn = auto
             val doSearch = searchApp && !noSearch
 
-            fun go(minutes: Int, search: Boolean = false) {
+            fun go(base: Int, search: Boolean = false) {
                 if (left > 0) return
                 if (et.text.toString().trim().isEmpty()) {
                     host.toast("Escreva o propósito primeiro.")
                     return
                 }
+                val minutes = base + saved
+                host.store.setSavedMinutes(app.pkg, day, 0)
                 Device.scheduleTimeUp(host.activity, app.label, minutes)
                 host.store.sessionApp = app.label
                 host.store.sessionStart = System.currentTimeMillis()
@@ -76,13 +84,15 @@ object Dialogs {
             }
 
             val short = if (limit != null && limit > 0) limit else if (Rules.needsPurpose(group, false)) 10 else 5
-            val p10 = ui.pill("Abrir " + short + " min", accent = true) { autoOn = false; go(short, doSearch) }
-            val p20 = ui.pill("Abrir " + (short * 2) + " min") { autoOn = false; go(short * 2, doSearch) }
-            p10.alpha = 0.4f
-            p20.alpha = 0.4f
+            // 5, 10, 15 ou 20 min: tocar num deles já abre; o padrão do app fica em destaque
+            val chips = ArrayList<android.view.View>()
             val r = ui.row()
-            r.addView(p10, ui.lp(weight = 1f, end = 8))
-            r.addView(p20, ui.lp(weight = 1f))
+            for ((i, m) in listOf(5, 10, 15, 20).withIndex()) {
+                val chip = ui.pill(if (m == short) m.toString() + " min" else m.toString(), accent = m == short) { autoOn = false; go(m, doSearch) }
+                chip.alpha = 0.4f
+                chips.add(chip)
+                r.addView(chip, ui.lp(weight = 1f, end = if (i < 3) 8 else 0))
+            }
             box.addView(r, ui.lp(top = 14))
             // no expediente: um toque para "Trabalho: <principal>", com tempo maior
             val tdy = Today(host.store)
@@ -116,8 +126,7 @@ object Dialogs {
                         left -= 1
                         handler.postDelayed(this, 1000)
                     } else {
-                        p10.alpha = 1f
-                        p20.alpha = 1f
+                        for (c in chips) c.alpha = 1f
                         if (autoOn && et.text.toString().isNotBlank()) {
                             autoOn = false
                             go(short, doSearch)

@@ -111,7 +111,7 @@ object Watcher {
 
         val g = Groups(store).of(pkg).base
         val lim = store.limit(pkg)
-        val action = Outside.action(Rules.entryFor(g, store.purposeAll, lim))
+        val action = Outside.action(Rules.gate(pkg, Rules.entryFor(g, store.purposeAll, lim), lim, store.commLiberated()))
         if (action == Outside.Action.NONE) return
 
         val label = try {
@@ -119,7 +119,7 @@ object Watcher {
         } catch (ex: Exception) { pkg }
         val nowLdt = LocalDateTime.now()
         val work = Rules.isWorkTime(nowLdt, store.workStartHour, store.workEndHour)
-        val minutes = if (lim != null && lim > 0) lim else if (action == Outside.Action.TIME) Rules.commLimitMinutes(work) else 10
+        val minutes = if (lim != null && lim > 0) lim else if (action == Outside.Action.TIME) Rules.commLimitMinutes(work) else if (pkg.startsWith("com.whatsapp")) 5 else 10
 
         // voltou a um app com objetivo ainda valendo (ex.: indo e voltando do WhatsApp): continua sem pedir a frase
         val recent = if (action == Outside.Action.PURPOSE) store.recentGoal(pkg) else null

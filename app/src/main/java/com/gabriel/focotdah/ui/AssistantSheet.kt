@@ -31,7 +31,15 @@ import com.gabriel.focotdah.device.Links
 import com.gabriel.focotdah.device.Quicks
 import com.gabriel.focotdah.domain.Ask
 import com.gabriel.focotdah.domain.Assistant
+import com.gabriel.focotdah.domain.DoneEntry
 import com.gabriel.focotdah.domain.Entry
+import com.gabriel.focotdah.domain.FinishNamedAsk
+import com.gabriel.focotdah.domain.Kind
+import com.gabriel.focotdah.domain.NewTaskAsk
+import com.gabriel.focotdah.domain.Quick
+import com.gabriel.focotdah.domain.Sched
+import com.gabriel.focotdah.domain.TaskTalk
+import com.gabriel.focotdah.domain.Todo
 import com.gabriel.focotdah.domain.Phrases
 import com.gabriel.focotdah.domain.Rules
 import com.gabriel.focotdah.domain.Step
@@ -78,7 +86,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private var seed = (System.currentTimeMillis() / 1000L).toInt()
 
     // ---------- o que a conversa já sabe ----------
-    private enum class Mode { FREE, PURPOSE, MINUTES, IDEA, CONFIRM_IDEA }
+    private enum class Mode { FREE, PURPOSE, MINUTES, IDEA, CONFIRM_IDEA, TASK_TITLE, TASK_MIN, TASK_WHEN }
     private var mode = Mode.FREE
     private var kind = ""
     private var app: AppInfo? = null
@@ -90,6 +98,9 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private var ideaBuf = StringBuilder()
     private var unknownText = ""
     private var pendingNotices = false
+    private var ntTitle = ""
+    private var ntMin: Int? = null
+    private var ntSched: Sched? = null
 
     private class Wave(c: Context, private val color: Int) : View(c) {
         var level = 0f
@@ -187,6 +198,14 @@ class AssistantSheet private constructor(private val host: Host, private val typ
             tts = TextToSpeech(act) { st ->
                 if (st == TextToSpeech.SUCCESS) {
                     tts?.language = Locale("pt", "BR")
+                    try {
+                        val best = tts?.voices
+                            ?.filter { it.locale.language == "pt" && !it.isNetworkConnectionRequired && !it.features.contains("notInstalled") }
+                            ?.sortedWith(compareByDescending<android.speech.tts.Voice> { it.locale.country == "BR" }.thenByDescending { it.quality })
+                            ?.firstOrNull()
+                        if (best != null) tts?.voice = best
+                        tts?.setSpeechRate(0.95f)
+                    } catch (e: Exception) { }
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(id: String?) {}
                         @Deprecated("Deprecated in Java")
@@ -341,7 +360,36 @@ class AssistantSheet private constructor(private val host: Host, private val typ
                 if (ask is Ask.Repeat) { continueOpen(); return }
                 if (ask is Ask.Minutes) { mins = ask.value; continueOpen(); return }
                 purpose = text.trim()
+                val wh = app?.let { Assistant.whereOf(it.pkg) }
+                if (wh == "youtube" || wh == "ml") {
+                    kind = "search"
+                    where = wh
+                    query = TaskTalk.cleanSearch(text)
+                    purpose = query
+                }
                 continueOpen()
+                return
+            }
+            Mode.TASK_TITLE -> {
+                if (ask is Ask.Cancel || ask is Ask.No) { mode = Mode.FREE; finish(Phrases.say("cancelled", seed)); return }
+                val p = TaskTalk.create(("criar tarefa " + text).split(" "), java.time.LocalDate.now().dayOfWeek) as? NewTaskAsk
+                ntTitle = if (p != null && p.title.isNotBlank()) p.title else text.trim()
+                if (p?.minutes != null) ntMin = p.minutes
+                if (p?.sched != null) ntSched = p.sched
+                askTask()
+                return
+            }
+            Mode.TASK_MIN -> {
+                if (ask is Ask.Cancel || ask is Ask.No) { mode = Mode.FREE; finish(Phrases.say("cancelled", seed)); return }
+                ntMin = if (ask is Ask.Default) 15 else TaskTalk.parseMinutes(text)
+                askTask()
+                return
+            }
+            Mode.TASK_WHEN -> {
+                if (ask is Ask.Cancel || ask is Ask.No) { mode = Mode.FREE; finish(Phrases.say("cancelled", seed)); return }
+                val today = java.time.LocalDate.now().dayOfWeek
+                ntSched = if (ask is Ask.Default) TaskTalk.parseWhen("hoje", today) else TaskTalk.parseWhen(text, today)
+                askTask()
                 return
             }
             Mode.MINUTES -> {
@@ -363,13 +411,11 @@ class AssistantSheet private constructor(private val host: Host, private val typ
             is Ask.Idea -> { store.addIdea(ask.text, System.currentTimeMillis()); finish(Phrases.say("idea_saved", seed)) }
             Ask.IdeaMode -> { mode = Mode.IDEA; ideaBuf = StringBuilder(); hint.text = "Fale a ideia. Diga “pronto” no fim."; say(Phrases.say("idea_mode", seed), true) }
             is Ask.Go -> go(ask.screen)
-            is Ask.StartTask -> {
-                val t = store.todos().firstOrNull { it.id == ask.id }
-                navigate("home")
-                finish("Abri o Hoje. Toque em " + (t?.title ?: "a tarefa") + " e em Começar agora.")
-            }
-            Ask.FinishTask -> { navigate("home"); finish("Abri o Hoje. Na tarefa em andamento, toque em Terminei.") }
-            Ask.StopTask -> { navigate("home"); finish("Abri o Hoje. Toque em Parar na tarefa em andamento.") }
+            is Ask.StartTask -> startTask(ask.id)
+            Ask.FinishTask -> finishTask(null)
+            is FinishNamedAsk -> finishTask(ask.id)
+            Ask.StopTask -> stopTask()
+            is NewTaskAsk -> { ntTitle = ask.title; ntMin = ask.minutes; ntSched = ask.sched; kind = ""; app = null; askTask() }
             Ask.BabyOn -> { store.babyUntil = System.currentTimeMillis() + 2 * 60 * 60_000L; host.reload(); finish(Phrases.say("baby_on", seed)) }
             Ask.BabyOff -> { store.babyUntil = 0L; host.reload(); finish(Phrases.say("baby_off", seed)) }
             Ask.Next -> {
@@ -474,14 +520,14 @@ class AssistantSheet private constructor(private val host: Host, private val typ
             step(2, "Objetivo", (if (kind == "search") query else purpose).ifBlank { null })
             step(3, "Tempo", mins?.let { it.toString() + " min" })
         }
-        if (mode == Mode.FREE && hint.text.isBlank()) hint.text = "Diga: “YouTube, culto de hoje, 10 minutos”"
+        if (mode == Mode.FREE && hint.text.isBlank()) hint.text = "Diga: “YouTube, culto de hoje, 10 minutos” · “criar tarefa” · “começar inglês” · “terminei”"
     }
 
     private fun continueOpen() {
         val a = app
         if (a == null) { finish(Phrases.say("unknown", seed)); return }
         refresh()
-        if (!needsPurpose(a)) { handOff(a, ""); return }
+        if (!needsPurpose(a)) { if (kind == "search") runSearch() else handOff(a, ""); return }
         when (Assistant.nextStep(true, purpose, mins, justOpen)) {
             Step.PURPOSE -> { mode = Mode.PURPOSE; say(Phrases.say("ask_purpose", seed, a.label), true) }
             Step.MINUTES -> { mode = Mode.MINUTES; say(Phrases.say("ask_minutes", seed), true) }
@@ -534,6 +580,67 @@ class AssistantSheet private constructor(private val host: Host, private val typ
                 host.toast("Não consegui abrir a pesquisa.")
             }
         }
+    }
+
+    // ---------- tarefas por voz ----------
+    private fun askTask() {
+        val m = ntMin
+        val sc = ntSched
+        when {
+            ntTitle.isBlank() -> { mode = Mode.TASK_TITLE; say("Qual é a tarefa?", true) }
+            m == null -> { mode = Mode.TASK_MIN; say("Quanto tempo? Pode falar 15 minutos, meia hora...", true) }
+            sc == null -> { mode = Mode.TASK_WHEN; say("Quando? Hoje, amanhã, todo dia ou toda segunda?", true) }
+            else -> saveTask(ntTitle, m, sc)
+        }
+    }
+
+    private fun saveTask(title: String, minutes: Int, s: Sched) {
+        val name = title.trim().replaceFirstChar { it.uppercase() }
+        val t = Todo(
+            id = "t" + System.currentTimeMillis(), title = name, minutes = minutes,
+            firstStep = "Comece pelo menor passo possível", days = s.days, startMin = s.startMin, once = s.once
+        )
+        store.saveTodos(store.todos() + t)
+        mode = Mode.FREE
+        ntTitle = ""; ntMin = null; ntSched = null
+        host.reload()
+        finish("Tarefa criada: " + name + ", " + minutes + " minutos, " + s.label + ".")
+    }
+
+    private fun frees(t: Todo): Boolean = t.kind == Kind.CONTACT || t.id == "mensagens"
+
+    private fun startTask(id: String) {
+        val t = store.todos().firstOrNull { it.id == id }
+        if (t == null) { say(Phrases.say("unknown", seed), true); return }
+        store.activeId = t.id
+        store.activeUntil = System.currentTimeMillis() + t.minutes * 60_000L
+        store.commFreeUntil = if (frees(t)) store.activeUntil else 0L
+        Device.scheduleTimeUp(act, t.title, t.minutes)
+        host.reload()
+        if (t.title.contains("Duolingo", ignoreCase = true) && Device.appIcon(act, "com.duolingo") != null) {
+            sayThen("Começando " + t.title + ".") { close(); Quicks.open(act, store, Quick("app", "com.duolingo", "", "Duolingo")) }
+            return
+        }
+        finish("Começando " + t.title + " por " + t.minutes + " minutos." + (if (frees(t)) " WhatsApp liberado." else ""))
+    }
+
+    private fun finishTask(id: String?) {
+        val todos = store.todos()
+        val t = (if (id != null) todos.firstOrNull { it.id == id } else null) ?: todos.firstOrNull { it.id == store.activeId }
+        if (t == null) { say("Não tem tarefa em andamento. Diga qual você terminou.", true); return }
+        store.addDone(DoneEntry(t.id, System.currentTimeMillis(), t.minutes, t.title))
+        if (store.activeId == t.id) { store.clearActive(); store.commFreeUntil = 0L }
+        if (t.once) store.saveTodos(store.todos().filter { it.id != t.id })
+        host.reload()
+        finish("Feito: " + t.title + ". Bom trabalho!")
+    }
+
+    private fun stopTask() {
+        if (store.activeId == null) { say(Phrases.say("no_task", seed), false); return }
+        store.clearActive()
+        store.commFreeUntil = 0L
+        host.reload()
+        finish("Parei a tarefa.")
     }
 
     // ---------- fechar ----------

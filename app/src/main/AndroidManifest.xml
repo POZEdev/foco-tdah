@@ -10,7 +10,13 @@
     <!-- trava forte: deixa o Foco vir para a frente por cima do app (não desenha janela por cima) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- assistente de voz: ouvir o microfone só depois de tocar no botão -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

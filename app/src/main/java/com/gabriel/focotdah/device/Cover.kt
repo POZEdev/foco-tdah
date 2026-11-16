@@ -52,14 +52,18 @@ object Cover {
         val status = b.text(if (delaySec > 0) "Respire. Libera em " + delaySec + " s." else "Escreva o objetivo e escolha o tempo.")
         val et = b.input("Para quê? (uma frase)")
         var left = delaySec
-        fun go(min: Int) {
+        val day = java.time.LocalDate.now().toEpochDay()
+        val saved = Store(ctx).savedMinutes(pkg, day)
+        fun go(base: Int) {
             if (left > 0) return
             val goal = et.text.toString().trim()
             if (goal.isEmpty()) {
                 status.text = "Escreva o objetivo primeiro."
                 return
             }
+            val min = base + saved
             val s = Store(ctx)
+            s.setSavedMinutes(pkg, day, 0)
             s.sessionApp?.let { Device.cancelTimeUp(ctx, it) }
             Device.scheduleTimeUp(ctx, label, min)
             s.sessionApp = label
@@ -67,7 +71,8 @@ object Cover {
             s.sessionPkg = pkg
             s.sessionGoal = goal
             s.setRecentGoal(pkg, goal, System.currentTimeMillis() + min * 60_000L)
-            val src = if (change) "troca" else if (goal.startsWith("Trabalho")) "trabalho" else "fora"
+            val viaNotice = s.notifLog().any { it.first == pkg && System.currentTimeMillis() - it.second < 180_000L }
+            val src = if (change) "troca" else if (goal.startsWith("Trabalho")) "trabalho" else if (viaNotice) "aviso" else "fora"
             s.startGoal(GoalEntry(System.currentTimeMillis(), pkg, label, goal, min, source = src))
             Live.show(ctx, pkg, label, goal, min)
             hide(ctx)
@@ -75,8 +80,8 @@ object Cover {
             if (pkg == Links.ML && searchTapped) Links.mlSearch(ctx, goal)
             searchTapped = false
         }
-        val p1 = b.primary("Continuar " + minutes + " min") { go(minutes) }
-        val p2 = b.secondary("Continuar " + (minutes * 2) + " min") { go(minutes * 2) }
+        if (saved > 0) b.text("⏳ " + saved + " min guardados de hoje. Entram além do tempo escolhido.")
+        val chips = b.chips(listOf(5, 10, 15, 20), minutes) { go(it) }
         // no expediente: um toque para "Trabalho: <principal>", com tempo maior
         val s0 = Store(ctx)
         if (Rules.isWorkTime(java.time.LocalDateTime.now(), s0.workStartHour, s0.workEndHour)) {
@@ -108,8 +113,7 @@ object Cover {
         b.back(label)
         b.show(true)
         if (left > 0) {
-            p1.alpha = 0.4f
-            p2.alpha = 0.4f
+            for (c in chips) c.alpha = 0.4f
             val tick = object : Runnable {
                 override fun run() {
                     if (view == null) return
@@ -119,8 +123,7 @@ object Cover {
                         handler.postDelayed(this, 1000)
                     } else {
                         status.text = "Escreva o objetivo e escolha o tempo."
-                        p1.alpha = 1f
-                        p2.alpha = 1f
+                        for (c in chips) c.alpha = 1f
                     }
                 }
             }
@@ -141,10 +144,11 @@ object Cover {
         val now = s.sessionGoal ?: ""
         if (now.isNotBlank() && now != "aberto por fora") b.text("Agora: " + now)
         b.primary("Trocar o objetivo") { form(ctx, pkg, label, 10, 0, true) }
-        b.secondary("Encerrar e voltar ao Foco") {
-            s.setRecentGoal(pkg, "-", 1L)
-            goHome(ctx, label)
+        b.secondary("+5 min") {
+            Live.extend(ctx, label)
+            hide(ctx)
         }
+        b.secondary("Terminei ✔") { finish(ctx, pkg, label) }
         b.secondary("Continuar como está") { hide(ctx) }
         b.show(false)
     }
@@ -164,7 +168,37 @@ object Cover {
             Live.extend(ctx, label)
             hide(ctx)
         }
+        b.secondary("Terminei ✔") { finish(ctx, pkg, label) }
         b.back(label)
+        b.show(false)
+    }
+
+    /** Terminei: fecha o ciclo com calma. Guarda o tempo que sobrou (até 20 min no dia) e mostra o que foi feito. */
+    fun finish(c: Context, pkg: String, label: String) {
+        val ctx = c.applicationContext
+        val s = Store(ctx)
+        val now = System.currentTimeMillis()
+        val goal = s.sessionGoal ?: ""
+        val planned = ((s.sessionEnd - s.sessionStart) / 60000L).toInt().coerceIn(1, 180)
+        val used = ((now - s.sessionStart) / 60000L).toInt().coerceIn(0, planned)
+        val leftMin = ((s.sessionEnd - now) / 60000L).toInt().coerceAtLeast(0)
+        val day = java.time.LocalDate.now().toEpochDay()
+        val total = (s.savedMinutes(pkg, day) + minOf(leftMin, planned)).coerceAtMost(20)
+        if (leftMin > 0) s.setSavedMinutes(pkg, day, total)
+        s.closeGoal(now)
+        s.setRecentGoal(pkg, "-", 1L)
+        s.sessionApp = null
+        s.sessionEnd = 0L
+        Device.cancelTimeUp(ctx, label)
+        Live.hide(ctx)
+        val b = Builder(ctx)
+        b.title("Concluído", if (goal.isBlank() || goal == "aberto por fora") label else goal)
+        b.text("✔ Usou " + used + " de " + planned + " min")
+        if (leftMin > 0) b.text("🌱 " + total + " min guardados para hoje")
+        b.text("Bom ter feito com calma, Gabriel.")
+        val next = com.gabriel.focotdah.ui.Today(s).queue().firstOrNull()
+        if (next != null) b.text("A seguir: " + next.title)
+        b.primary("Voltar ao Foco") { goHome(ctx, label) }
         b.show(false)
     }
 
@@ -280,6 +314,36 @@ object Cover {
             b.setOnClickListener { onTap() }
             col.addView(b, lp(top))
             return b
+        }
+
+        /** Tempos para escolher (5, 10, 15, 20): tocar num deles já começa. O mais próximo de [selected] fica em destaque. */
+        fun chips(options: List<Int>, selected: Int, onTap: (Int) -> Unit): List<TextView> {
+            val row = LinearLayout(ctx)
+            row.orientation = LinearLayout.HORIZONTAL
+            val out = ArrayList<TextView>()
+            val pick = options.minByOrNull { Math.abs(it - selected) }
+            for ((i, m) in options.withIndex()) {
+                val sel = m == pick
+                val t = tv(if (sel) m.toString() + " min" else m.toString(), 16f, if (sel) Color.parseColor("#1A1A1F") else Color.WHITE, sel)
+                val g = GradientDrawable()
+                g.cornerRadius = dp(22).toFloat()
+                if (sel) {
+                    g.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+                    g.colors = intArrayOf(Color.parseColor("#F5A9C8"), Color.parseColor("#C9A6F5"))
+                } else {
+                    g.setColor(0x33FFFFFF)
+                    g.setStroke(dp(1), 0x40FFFFFF)
+                }
+                t.background = g
+                t.setPadding(dp(4), dp(14), dp(4), dp(14))
+                t.setOnClickListener { onTap(m) }
+                val p = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, if (sel) 1.5f else 1f)
+                if (i > 0) p.leftMargin = dp(8)
+                row.addView(t, p)
+                out.add(t)
+            }
+            col.addView(row, lp(24))
+            return out
         }
 
         fun primary(s: String, onTap: () -> Unit): TextView = button(s, true, 24, onTap)

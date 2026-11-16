@@ -367,6 +367,48 @@ class MainActivity : Activity(), Host {
         Device.openClaude(this, store.claudeLink)
     }
 
+    // ---------- assistente de voz ----------
+    private var micCallback: ((Boolean) -> Unit)? = null
+
+    /** Pede o microfone (uma vez) e avisa se foi liberado. */
+    fun ensureMic(onResult: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) {
+            onResult(true)
+            return
+        }
+        micCallback = onResult
+        requestPermissions(arrayOf("android.permission.RECORD_AUDIO"), 79)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 79) {
+            val cb = micCallback
+            micCallback = null
+            cb?.invoke(grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+        }
+    }
+
+    /** Vai para uma tela pelo nome (usado pelo assistente de voz). */
+    fun navigate(name: String) {
+        when {
+            name == "home" || name == "wheel" || name == "more" -> goTop(name, true)
+            name == "notices" -> {
+                stack.clear()
+                stack.add("home")
+                stack.add("more")
+                stack.add("notices")
+                show("notices", animate = true, forward = true)
+            }
+            else -> {
+                stack.clear()
+                stack.add("home")
+                stack.add(name)
+                show(name, animate = true, forward = true)
+            }
+        }
+    }
+
     // ---------- menu fixo ----------
     /** Menu flutuante de baixo, igual em todas as telas. Some com o teclado e nos formulários. */
     private fun updateDock() {

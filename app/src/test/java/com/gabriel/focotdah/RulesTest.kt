@@ -55,6 +55,19 @@ class RulesTest {
     }
 
     @Test
+    fun whatsappAloneAsksForPurposeUnlessLiberated() {
+        val wa = "com.whatsapp"
+        val base = Rules.entryFor(Group.COMM, false, null)
+        assertEquals(Entry.DIRECT_WITH_LIMIT, base)
+        assertEquals(Entry.PURPOSE, Rules.gate(wa, base, null, false))
+        assertEquals(Entry.DIRECT, Rules.gate(wa, base, null, true))
+        // limite escolhido para o app e outros apps de comunicação não mudam
+        assertEquals(Entry.DIRECT_WITH_LIMIT, Rules.gate(wa, Rules.entryFor(Group.COMM, false, 15), 15, false))
+        assertEquals(Entry.DIRECT_WITH_LIMIT, Rules.gate("com.google.android.gm", base, null, false))
+        assertEquals(Entry.DIRECT, Rules.gate(wa, Rules.entryFor(Group.COMM, false, 0), 0, false))
+    }
+
+    @Test
     fun delaysAreShortForUsefulAppsAndLongForDistractions() {
         assertEquals(10, Rules.purposeDelaySeconds(Group.VIDEO))
         assertEquals(3, Rules.purposeDelaySeconds(Group.TOOLS))

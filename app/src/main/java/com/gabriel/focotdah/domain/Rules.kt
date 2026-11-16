@@ -82,6 +82,15 @@ object Rules {
 
     fun commLimitMinutes(workTime: Boolean): Int = if (workTime) 5 else 10
 
+    /**
+     * WhatsApp aberto por conta própria (sem passar pelo atalho da conversa): pede propósito e tempo em vez de só avisar.
+     * Dentro do bloco de mensagens e ligações ([liberated]) abre direto. Limite escolhido para o app vale sempre.
+     */
+    fun gate(pkg: String, entry: Entry, limit: Int?, liberated: Boolean): Entry =
+        if (limit == null && entry == Entry.DIRECT_WITH_LIMIT && pkg.startsWith("com.whatsapp")) {
+            if (liberated) Entry.DIRECT else Entry.PURPOSE
+        } else entry
+
     /** Espera antes de abrir: 10 s para o que distrai, 3 s para os demais, nada para bancos. */
     fun purposeDelaySeconds(group: Group): Int = when {
         isFree(group) -> 0

@@ -185,6 +185,12 @@ class HomeScreen(host: Host) : Screen(host) {
                 val dot = if (sl.current) ui.accent else 0xFF9096AA.toInt()
                 val title = if (sl.anchor && sl.title == "Fim de dia") "Fim de dia: fechar o dia" else sl.title
                 val r = timeRow(T.clock(sl.start), title, dot, color, sl.current, false)
+                // toque numa tarefa: "Começar agora" puxa ela para já e as outras escorregam depois
+                val sid = sl.id
+                if (!sl.anchor && sid != null && !sl.current) {
+                    ui.press(r)
+                    r.setOnClickListener { pullDialog(sid) }
+                }
                 tl.addView(r, ui.lp(top = 8))
                 moreItems.add(listOf(r))
             }
@@ -387,7 +393,7 @@ class HomeScreen(host: Host) : Screen(host) {
             val r = ui.row()
             r.addView(ui.pill("Feito", accent = true) { finish(active) }, ui.lp(weight = 1f, end = 8))
             if (running) {
-                r.addView(ui.pill("Parar") { store.clearActive(); host.reload() }, ui.lp(weight = 1f))
+                r.addView(ui.pill("Parar") { store.clearActive(); store.commFreeUntil = 0L; host.reload() }, ui.lp(weight = 1f))
             } else {
                 r.addView(ui.pill("+ 5 min") { extend(active) }, ui.lp(weight = 1f))
             }
@@ -447,16 +453,35 @@ class HomeScreen(host: Host) : Screen(host) {
         host.reload()
     }
 
+    /** Ligar ou mandar mensagem usa o WhatsApp: ele fica liberado só enquanto essa tarefa estiver em andamento. */
+    private fun frees(t: Todo): Boolean = t.kind == com.gabriel.focotdah.domain.Kind.CONTACT || t.id == "mensagens"
+
+    private fun pullDialog(id: String) {
+        val t = store.todos().firstOrNull { it.id == id } ?: return
+        ui.dialog { box, d ->
+            box.addView(ui.text(t.title, 20f, ui.ink, true))
+            box.addView(ui.text(Stats.formatMinutes(t.minutes) + " · " + t.firstStep, 14f, ui.dim), ui.lp(top = 8))
+            if (frees(t)) box.addView(ui.text("O WhatsApp fica liberado durante este tempo.", 13f, ui.faint), ui.lp(top = 6))
+            box.addView(ui.pill("Começar agora", accent = true) {
+                d.dismiss()
+                store.addPullLog(t.id, t.title, System.currentTimeMillis())
+                start(t)
+            }, ui.lp(top = 16))
+            box.addView(ui.pill("Voltar", small = true) { d.dismiss() }, ui.lp(top = 10))
+        }
+    }
+
     private fun start(t: Todo) {
         store.activeId = t.id
         store.activeUntil = System.currentTimeMillis() + t.minutes * 60_000L
+        store.commFreeUntil = if (frees(t)) store.activeUntil else 0L
         Device.scheduleTimeUp(host.activity, t.title, t.minutes)
         // inglês pelo Duolingo: Começar já abre o app, sem pedir objetivo
         if (t.title.contains("Duolingo", ignoreCase = true) && Device.appIcon(host.activity, "com.duolingo") != null) {
             com.gabriel.focotdah.device.Quicks.open(host.activity, store, com.gabriel.focotdah.domain.Quick("app", "com.duolingo", "", "Duolingo"))
             return
         }
-        host.toast(Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar.")
+        host.toast(if (frees(t)) "WhatsApp liberado por " + Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar." else Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar.")
         host.reload()
     }
 
@@ -468,7 +493,10 @@ class HomeScreen(host: Host) : Screen(host) {
 
     private fun finish(t: Todo) {
         store.addDone(DoneEntry(t.id, System.currentTimeMillis(), t.minutes, t.title))
-        if (store.activeId == t.id) store.clearActive()
+        if (store.activeId == t.id) {
+            store.clearActive()
+            store.commFreeUntil = 0L
+        }
         // tarefa de uma vez só: some da lista ao ser concluída (o histórico continua)
         if (t.once) store.saveTodos(store.todos().filter { it.id != t.id })
         host.toast("Feito. Bom trabalho.")

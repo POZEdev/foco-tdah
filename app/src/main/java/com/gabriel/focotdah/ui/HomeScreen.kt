@@ -68,6 +68,20 @@ class HomeScreen(host: Host) : Screen(host) {
         head.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(weight = 1f, end = 8))
         val babyOn = today.baby()
         head.addView(ui.pill(if (babyOn) "Bebê: ligado" else "Bebê", accent = babyOn, small = true) { toggleBaby() }, ui.lpWrap())
+        // assistente: toque para falar, segure para digitar (só liga quando tocado)
+        val star = android.widget.TextView(host.activity)
+        star.text = "✦"
+        star.textSize = 22f
+        star.gravity = android.view.Gravity.CENTER
+        star.setTextColor(ui.dark)
+        star.setTypeface(null, android.graphics.Typeface.BOLD)
+        star.background = ui.accentBg(23)
+        ui.press(star)
+        star.setOnClickListener { AssistantSheet.show(host) }
+        star.setOnLongClickListener { AssistantSheet.show(host, typeFirst = true); true }
+        val starLp = LinearLayout.LayoutParams(ui.dp(46), ui.dp(46))
+        starLp.leftMargin = ui.dp(8)
+        head.addView(star, starLp)
         col.addView(head, ui.lp(top = 4))
 
         // atalhos rápidos (conversa, luzes, câmera): abrem direto, sem objetivo e sem contar tempo
@@ -129,6 +143,12 @@ class HomeScreen(host: Host) : Screen(host) {
             today.work() && store.activeId == null -> col.addView(workCard(), ui.lp(top = 20))
             else -> col.addView(nowCard(todos, queue), ui.lp(top = 20))
         }
+
+        // acesso rápido às tarefas
+        val taskRow = ui.row()
+        taskRow.addView(ui.pill("＋ Nova tarefa", accent = true, small = true) { host.open("edit:") }, ui.lp(weight = 1f, end = 8))
+        taskRow.addView(ui.pill("☰ Todas as tarefas", small = true) { host.open("tasks") }, ui.lp(weight = 1f))
+        col.addView(taskRow, ui.lp(top = 12))
 
         // linha do dia: horários sugeridos depois do trabalho; se atrasar, tudo escorrega junto
         if (!closed) {
@@ -226,28 +246,7 @@ class HomeScreen(host: Host) : Screen(host) {
                 }
             }
         }
-        return withAssistant(scroll)
-    }
-
-    /** Botão do assistente de voz: toque para falar, segure para digitar. Só liga quando tocado. */
-    private fun withAssistant(content: View): View {
-        val frame = android.widget.FrameLayout(host.activity)
-        frame.addView(content, android.widget.FrameLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-        val mic = android.widget.TextView(host.activity)
-        mic.text = "🎙"
-        mic.textSize = 26f
-        mic.gravity = android.view.Gravity.CENTER
-        mic.background = ui.accentBg(30)
-        mic.elevation = ui.dp(6).toFloat()
-        ui.press(mic)
-        mic.setOnClickListener { AssistantSheet.show(host) }
-        mic.setOnLongClickListener { AssistantSheet.show(host, typeFirst = true); true }
-        val lp = android.widget.FrameLayout.LayoutParams(ui.dp(60), ui.dp(60))
-        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END
-        lp.setMargins(0, 0, ui.dp(20), ui.dp(14))
-        frame.addView(mic, lp)
-        return frame
+        return scroll
     }
 
     /** Cartão A do fim de dia: resumo curto e um toque para fechar (o detalhe fica na tela própria). */

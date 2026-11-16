@@ -165,7 +165,7 @@ class MainActivity : Activity(), Host {
 
     private fun swipe(left: Boolean) {
         val top = stack.lastOrNull() ?: return
-        val i = pager.indexOf(top)
+        val i = pager.indexOf(if (top == "apps") "wheel" else top)
         if (i >= 0) {
             val n = i + (if (left) 1 else -1)
             if (n in pager.indices) goTop(pager[n], left)
@@ -175,11 +175,21 @@ class MainActivity : Activity(), Host {
     }
 
     /** Troca entre as telas principais (Hoje, Roda, Mais) sem empilhar. */
-    private fun goTop(name: String, forward: Boolean) {
+    private fun goTop(name0: String, forward: Boolean) {
+        val name = if (name0 == "wheel") appsTarget() else name0
         stack.clear()
         stack.add("home")
         if (name != "home") stack.add(name)
         show(name, animate = true, forward = forward)
+    }
+
+    /** Apps abre no último modo escolhido: roda ou lista. */
+    private fun appsTarget(): String =
+        if (getSharedPreferences("ui615", MODE_PRIVATE).getBoolean("appsList", false)) "apps" else "wheel"
+
+    fun setAppsList(on: Boolean) {
+        getSharedPreferences("ui615", MODE_PRIVATE).edit().putBoolean("appsList", on).apply()
+        goTop(appsTarget(), true)
     }
 
     override fun onResume() {
@@ -428,7 +438,7 @@ class MainActivity : Activity(), Host {
         val section = when (top) {
             "home" -> 0
             "ideas" -> 1
-            "wheel", "apps" -> 3
+            "wheel", "apps", "appsgroups" -> 3
             else -> 4
         }
         val icons = Icons(ui)
@@ -464,7 +474,7 @@ class MainActivity : Activity(), Host {
         val ap = android.widget.LinearLayout.LayoutParams(ui.dp(56), ui.dp(56))
         ap.setMargins(ui.dp(6), 0, ui.dp(6), 0)
         bar.addView(ai, ap)
-        tab("Apps", "apps", 3, "wheel")
+        tab("Apps", "apps", 3, appsTarget())
         tab("Mais", "more", 4, "more")
         dock.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
@@ -472,7 +482,8 @@ class MainActivity : Activity(), Host {
     // ---------- telas e transições ----------
     private fun create(name: String): Screen {
         return when {
-            name == "apps" -> AppsScreen(this)
+            name == "apps" -> AppsListScreen(this)
+            name == "appsgroups" -> AppsScreen(this)
             name == "more" -> MoreScreen(this)
             name == "notices" -> NoticesScreen(this)
             name == "endday" -> EndDayScreen(this)

@@ -7,12 +7,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import com.gabriel.focotdah.R
+import com.gabriel.focotdah.data.AssistantPrefs
 import com.gabriel.focotdah.data.Groups
 import com.gabriel.focotdah.data.Store
 import com.gabriel.focotdah.domain.Entry
@@ -42,16 +45,54 @@ object Watcher {
         }
     }
 
+    private var unlockRx: BroadcastReceiver? = null
+
     fun start(c: Context) {
         ctx = c.applicationContext
         lastCheck = System.currentTimeMillis()
         handler.removeCallbacks(loop)
         handler.post(loop)
+        if (unlockRx == null) {
+            val rx = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) { onUnlock(context.applicationContext) }
+            }
+            try {
+                c.applicationContext.registerReceiver(rx, IntentFilter(Intent.ACTION_USER_PRESENT))
+                unlockRx = rx
+            } catch (e: Exception) { }
+        }
     }
 
     fun stop() {
         handler.removeCallbacks(loop)
+        val rx = unlockRx
+        val c = ctx
+        if (rx != null && c != null) {
+            try { c.unregisterReceiver(rx) } catch (e: Exception) { }
+        }
+        unlockRx = null
         ctx = null
+    }
+
+    /** Ao desbloquear, leva ao Hoje em vez de voltar ao app que estava aberto (ligações e navegação ficam como estão). */
+    private fun onUnlock(c: Context) {
+        try {
+            if (!AssistantPrefs.homeOnUnlock(c)) return
+            if (System.currentTimeMillis() < Store(c).babyUntil) return
+            if (!android.provider.Settings.canDrawOverlays(c)) return
+            handler.postDelayed({
+                try {
+                    val top = foreground(c)
+                    val keep = top != null && (top == c.packageName || top == "com.google.android.apps.maps" || top == "com.waze" ||
+                        top.contains("dialer") || top.contains("incallui") || top == "com.android.server.telecom")
+                    if (!keep) {
+                        c.startActivity(Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                        lastPkg = c.packageName
+                    }
+                } catch (e: Exception) { }
+            }, 400)
+        } catch (e: Exception) { }
     }
 
     fun accessOn(c: Context): Boolean {

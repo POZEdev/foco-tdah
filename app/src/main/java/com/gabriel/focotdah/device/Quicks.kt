@@ -58,6 +58,12 @@ object Quicks {
         store.sessionStart = System.currentTimeMillis()
         store.sessionNext = null
         store.sessionEnd = 0L
+        // conversa: passe curto de 10 min no WhatsApp; ao acabar o tempo (ou ao sair para outro app) a trava volta
+        if (q.kind == "conversa") {
+            store.sessionEnd = System.currentTimeMillis() + 10 * 60_000L
+            Device.scheduleTimeUp(c, q.label, 10)
+            Live.show(c, q.pkg, q.label, q.label, 10)
+        }
         return try {
             if (q.kind == "conversa") {
                 val u = Uri.parse("https://wa.me/" + q.id)

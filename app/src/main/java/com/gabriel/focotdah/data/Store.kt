@@ -328,6 +328,41 @@ class Store(context: Context) {
         sp.edit().remove("activeId").remove("activeUntil").apply()
     }
 
+    /** WhatsApp liberado (sem propósito) até este instante: dentro do bloco de mensagens e ligações. */
+    var commFreeUntil: Long
+        get() = sp.getLong("commFreeUntil", 0L)
+        set(v) { sp.edit().putLong("commFreeUntil", v).apply() }
+
+    fun commLiberated(): Boolean = commFreeUntil > System.currentTimeMillis()
+
+    /** Tempo guardado de hoje por app: minutos que sobraram quando você terminou antes. */
+    fun savedMinutes(pkg: String, day: Long): Int = sp.getInt("saved_" + day + "_" + pkg, 0)
+
+    fun setSavedMinutes(pkg: String, day: Long, min: Int) {
+        sp.edit().putInt("saved_" + day + "_" + pkg, min.coerceAtLeast(0)).apply()
+    }
+
+    /** Tarefas puxadas para agora na linha do dia: (id, título, quando). */
+    fun pullLog(): List<Triple<String, String, Long>> {
+        val out = ArrayList<Triple<String, String, Long>>()
+        try {
+            val arr = JSONArray(sp.getString("pullLog", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Triple(o.getString("i"), o.optString("n"), o.getLong("t")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun addPullLog(id: String, title: String, ms: Long) {
+        val arr = JSONArray()
+        for (x in (pullLog() + Triple(id, title, ms)).takeLast(800)) {
+            arr.put(JSONObject().put("i", x.first).put("n", x.second).put("t", x.third))
+        }
+        sp.edit().putString("pullLog", arr.toString()).apply()
+    }
+
     // ---------- atividades (editáveis) ----------
     fun todos(): List<Todo> {
         val raw = sp.getString("todos", null) ?: return Defaults.todos()
@@ -366,6 +401,15 @@ class Store(context: Context) {
         }
         saveTodos(list)
         sp.edit().putBoolean("mig69", true).apply()
+    }
+
+    /** 6.12: entra o bloco "Mensagens e ligações" logo depois do trabalho. */
+    fun migrate612() {
+        if (sp.getBoolean("mig612", false)) return
+        val list = todos().toMutableList()
+        if (list.none { it.id == "mensagens" }) list.add(0, Defaults.mensagens())
+        saveTodos(list)
+        sp.edit().putBoolean("mig612", true).apply()
     }
 
     private fun todoToJson(t: Todo): JSONObject {

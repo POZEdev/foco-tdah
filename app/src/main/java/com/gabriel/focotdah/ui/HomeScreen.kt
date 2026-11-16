@@ -66,72 +66,17 @@ class HomeScreen(host: Host) : Screen(host) {
         val head = ui.row()
         head.gravity = android.view.Gravity.CENTER_VERTICAL
         head.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(weight = 1f, end = 8))
+        val icons = Icons(ui)
         val babyOn = today.baby()
-        head.addView(ui.pill(if (babyOn) "Bebê: ligado" else "Bebê", accent = babyOn, small = true) { toggleBaby() }, ui.lpWrap())
-        // assistente: toque para falar, segure para digitar (só liga quando tocado)
-        val star = android.widget.TextView(host.activity)
-        star.text = "✦"
-        star.textSize = 22f
-        star.gravity = android.view.Gravity.CENTER
-        star.setTextColor(ui.dark)
-        star.setTypeface(null, android.graphics.Typeface.BOLD)
-        star.background = ui.accentBg(23)
-        ui.press(star)
-        star.setOnClickListener { AssistantSheet.show(host) }
-        star.setOnLongClickListener { AssistantSheet.show(host, typeFirst = true); true }
-        val starLp = LinearLayout.LayoutParams(ui.dp(46), ui.dp(46))
-        starLp.leftMargin = ui.dp(8)
-        head.addView(star, starLp)
-        col.addView(head, ui.lp(top = 4))
-
-        // atalhos rápidos (conversa, luzes, câmera): abrem direto, sem objetivo e sem contar tempo
+        // favoritos: uma estrela abre um balão com os atalhos; tocou, abriu, o balão fecha
         val quicks = store.quicks()
         if (quicks.isNotEmpty()) {
-            val qc = ui.card(padDp = 12)
-            val hs = android.widget.HorizontalScrollView(host.activity)
-            hs.isHorizontalScrollBarEnabled = false
-            hs.tag = "noswipe"
-            val qr = ui.row()
-            for (q in quicks) {
-                val cell = ui.column()
-                cell.gravity = android.view.Gravity.CENTER_HORIZONTAL
-                val box = android.widget.FrameLayout(host.activity)
-                val bg = android.graphics.drawable.GradientDrawable()
-                bg.cornerRadius = ui.dp(16).toFloat()
-                if (q.kind == "conversa") {
-                    bg.orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
-                    bg.colors = intArrayOf(ui.accent, ui.accent2)
-                } else {
-                    bg.setColor(0x26FFFFFF)
-                }
-                box.background = bg
-                if (q.kind == "conversa") {
-                    val letter = ui.text(q.label.take(1).uppercase(), 20f, ui.dark, true)
-                    letter.gravity = android.view.Gravity.CENTER
-                    box.addView(letter, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-                } else {
-                    val iv = android.widget.ImageView(host.activity)
-                    iv.setImageDrawable(com.gabriel.focotdah.device.Quicks.icon(host.activity, q))
-                    iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
-                    box.addView(iv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-                }
-                cell.addView(box, LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)))
-                val name = ui.text(q.label, 11f, ui.dim)
-                name.maxLines = 2
-                name.gravity = android.view.Gravity.CENTER
-                cell.addView(name, ui.lp(top = 6))
-                ui.press(cell)
-                cell.setOnClickListener { com.gabriel.focotdah.device.Quicks.open(host.activity, store, q) }
-                val cl = LinearLayout.LayoutParams(ui.dp(70), LinearLayout.LayoutParams.WRAP_CONTENT)
-                cl.rightMargin = ui.dp(4)
-                qr.addView(cell, cl)
-            }
-            hs.addView(qr)
-            qc.addView(hs)
-            col.addView(qc, ui.lp(top = 12))
+            val fav = ui.iconButton(icons.view("star", ui.ink), size = 22, pad = 10) { }
+            fav.setOnClickListener { showFavorites(fav, quicks) }
+            head.addView(fav, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
         }
-
-        col.addView(ui.pill(today.modeLine(), small = true) { Dialogs.mode(host) }, ui.lpWrap(top = 12))
+        head.addView(ui.iconButton(icons.view("baby", if (babyOn) ui.dark else ui.ink), accent = babyOn, size = 22, pad = 10) { toggleBaby() }, ui.lpWrap())
+        col.addView(head, ui.lp(top = 4))
 
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)
         val dayKey = today.now().toLocalDate().toEpochDay()
@@ -143,12 +88,6 @@ class HomeScreen(host: Host) : Screen(host) {
             today.work() && store.activeId == null -> col.addView(workCard(), ui.lp(top = 20))
             else -> col.addView(nowCard(todos, queue), ui.lp(top = 20))
         }
-
-        // acesso rápido às tarefas
-        val taskRow = ui.row()
-        taskRow.addView(ui.pill("＋ Nova tarefa", accent = true, small = true) { host.open("edit:") }, ui.lp(weight = 1f, end = 8))
-        taskRow.addView(ui.pill("☰ Todas as tarefas", small = true) { host.open("tasks") }, ui.lp(weight = 1f))
-        col.addView(taskRow, ui.lp(top = 12))
 
         // linha do dia: horários sugeridos depois do trabalho; se atrasar, tudo escorrega junto
         if (!closed) {
@@ -234,7 +173,7 @@ class HomeScreen(host: Host) : Screen(host) {
             val drops = ArrayList<View>()
             // primeiro o mês e o tempo; a linha do dia só perde itens do fim, se ainda faltar espaço
             drops.add(month)
-            for (i in moreItems.indices.reversed()) if (i > 3) drops.addAll(moreItems[i])
+            for (i in moreItems.indices.reversed()) if (i > 1) drops.addAll(moreItems[i])
             moreCard?.let { drops.add(it) }
             scroll.post {
                 val w = View.MeasureSpec.makeMeasureSpec(scroll.width, View.MeasureSpec.EXACTLY)
@@ -461,6 +400,74 @@ class HomeScreen(host: Host) : Screen(host) {
         card.setOnClickListener { host.open("week") }
         ui.press(card)
         return card
+    }
+
+    /** Balão de favoritos: toque num atalho e ele abre; o balão fecha sozinho. */
+    private fun showFavorites(anchor: View, quicks: List<com.gabriel.focotdah.domain.Quick>) {
+        val card = ui.column()
+        val bg = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xF2262B3A.toInt(), 0xF21A1D28.toInt())
+        )
+        bg.cornerRadius = ui.dp(22).toFloat()
+        bg.setStroke(ui.dp(1), 0x40FFFFFF)
+        card.background = bg
+        card.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+        val pw = android.widget.PopupWindow(host.activity)
+        val hs = android.widget.HorizontalScrollView(host.activity)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.tag = "noswipe"
+        val qr = ui.row()
+        for (q in quicks) {
+            val cell = ui.column()
+            cell.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            val box = android.widget.FrameLayout(host.activity)
+            val qbg = android.graphics.drawable.GradientDrawable()
+            qbg.cornerRadius = ui.dp(16).toFloat()
+            if (q.kind == "conversa") {
+                qbg.orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                qbg.colors = intArrayOf(ui.accent, ui.accent2)
+            } else {
+                qbg.setColor(0x26FFFFFF)
+            }
+            box.background = qbg
+            if (q.kind == "conversa") {
+                val letter = ui.text(q.label.take(1).uppercase(), 20f, ui.dark, true)
+                letter.gravity = android.view.Gravity.CENTER
+                box.addView(letter, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+            } else {
+                val iv = android.widget.ImageView(host.activity)
+                iv.setImageDrawable(com.gabriel.focotdah.device.Quicks.icon(host.activity, q))
+                iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+                box.addView(iv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+            cell.addView(box, LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)))
+            val name = ui.text(q.label, 11f, ui.dim)
+            name.maxLines = 2
+            name.gravity = android.view.Gravity.CENTER
+            cell.addView(name, ui.lp(top = 6))
+            ui.press(cell)
+            cell.setOnClickListener {
+                pw.dismiss()
+                com.gabriel.focotdah.device.Quicks.open(host.activity, store, q)
+            }
+            val cl = LinearLayout.LayoutParams(ui.dp(70), LinearLayout.LayoutParams.WRAP_CONTENT)
+            cl.rightMargin = ui.dp(4)
+            qr.addView(cell, cl)
+        }
+        hs.addView(qr)
+        card.addView(hs)
+        card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val screenW = host.activity.resources.displayMetrics.widthPixels
+        val w = minOf(card.measuredWidth, screenW - ui.dp(24))
+        pw.contentView = card
+        pw.width = w
+        pw.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        pw.isFocusable = true
+        pw.isOutsideTouchable = true
+        pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        pw.elevation = ui.dp(8).toFloat()
+        pw.showAsDropDown(anchor, anchor.width - w, ui.dp(6))
     }
 
     private fun toggleBaby() {

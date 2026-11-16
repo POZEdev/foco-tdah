@@ -336,7 +336,8 @@ class Store(context: Context) {
     fun commLiberated(): Boolean = commFreeUntil > System.currentTimeMillis()
 
     /** Tempo guardado de hoje por app: minutos que sobraram quando você terminou antes. */
-    fun savedMinutes(pkg: String, day: Long): Int = sp.getInt("saved_" + day + "_" + pkg, 0)
+    /** Tempo que sobra não é mais guardado: terminar antes é mérito, não crédito. */
+    fun savedMinutes(pkg: String, day: Long): Int = 0
 
     fun setSavedMinutes(pkg: String, day: Long, min: Int) {
         sp.edit().putInt("saved_" + day + "_" + pkg, min.coerceAtLeast(0)).apply()

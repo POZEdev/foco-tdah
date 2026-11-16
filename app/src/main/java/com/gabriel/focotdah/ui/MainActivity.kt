@@ -113,7 +113,7 @@ class MainActivity : Activity(), Host {
     }
 
     // ---------- deslizar para trocar de tela ----------
-    private val pager = listOf("home", "wheel", "more")
+    private val pager = listOf("home", "ideas", "wheel", "more")
     private var swX = 0f
     private var swY = 0f
     private var swOk = false
@@ -353,7 +353,7 @@ class MainActivity : Activity(), Host {
      * Botão do Claude no menu: abre liberado (sem pedir objetivo e sem a pausa do foco),
      * mas com o tempo contando; quando acaba, a trava do fim do tempo aparece como nos outros apps.
      */
-    private fun openClaudeGated() {
+    fun openClaudeGated() {
         val pkg = "com.anthropic.claude"
         val min = store.limit(pkg)?.takeIf { it > 0 } ?: 10
         store.sessionApp?.let { Device.cancelTimeUp(this, it) }
@@ -425,34 +425,47 @@ class MainActivity : Activity(), Host {
         val bar = ui.row()
         bar.background = ui.glass(30, strong = true)
         bar.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
-        val section = if (top == "home") 0 else if (top == "wheel" || top == "apps") 1 else 2
-        fun tab(label: String, index: Int, target: String) {
-            val p = ui.pill(label, accent = section == index, small = land) {
+        val section = when (top) {
+            "home" -> 0
+            "ideas" -> 1
+            "wheel", "apps" -> 3
+            else -> 4
+        }
+        val icons = Icons(ui)
+        fun tab(label: String, icon: String, index: Int, target: String) {
+            val on = section == index
+            val color = if (on) ui.dark else ui.dim
+            val col = ui.column()
+            col.gravity = android.view.Gravity.CENTER
+            col.setPadding(ui.dp(2), ui.dp(7), ui.dp(2), ui.dp(7))
+            if (on) col.background = ui.accentBg(22)
+            val ip = android.widget.LinearLayout.LayoutParams(ui.dp(22), ui.dp(22))
+            ip.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            col.addView(icons.view(icon, color), ip)
+            val t = ui.text(label, 11f, color, on)
+            t.gravity = android.view.Gravity.CENTER
+            t.setSingleLine(true)
+            col.addView(t, ui.lp(top = 2))
+            ui.press(col)
+            col.setOnClickListener {
                 if ((stack.lastOrNull() ?: "home") != target) goTop(target, index >= section)
             }
-            if (section != index) p.background = null
-            p.setSingleLine(true)
-            p.setPadding(ui.dp(4), p.paddingTop, ui.dp(4), p.paddingBottom)
-            bar.addView(p, ui.lp(weight = 1f))
+            bar.addView(col, ui.lp(weight = 1f))
         }
-        tab("Hoje", 0, "home")
-        bar.addView(ui.iconButton(ui.bulb(), bare = true) {
-            if ((stack.lastOrNull() ?: "home") != "ideas") open("ideas")
-        }, ui.lp(weight = 0.8f))
-        val icon = Device.appIcon(this, "com.anthropic.claude")
-        if (icon != null) {
-            val iv = android.widget.ImageView(this)
-            iv.setImageDrawable(icon)
-            bar.addView(ui.iconButton(iv, bare = true) { openClaudeGated() }, ui.lp(weight = 0.8f))
-        } else {
-            val p = ui.pill("Claude", small = land) { openClaudeGated() }
-            p.background = null
-            bar.addView(p, ui.lp(weight = 1f))
-        }
-        tab("Apps", 1, "wheel")
-        val n = store.held().size
-        // avisos guardados: só um pontinho, sem número (o número puxa a curiosidade)
-        tab(if (n > 0) "Mais •" else "Mais", 2, "more")
+        tab("Hoje", "home", 0, "home")
+        tab("Ideias", "bulb", 1, "ideas")
+        // assistente: sempre à mão, em qualquer tela (toque = voz, toque longo = texto)
+        val ai = android.widget.FrameLayout(this)
+        ai.background = ui.accentBg(30)
+        ai.addView(icons.view("sparkle", ui.dark), android.widget.FrameLayout.LayoutParams(ui.dp(26), ui.dp(26), android.view.Gravity.CENTER))
+        ui.press(ai)
+        ai.setOnClickListener { AssistantSheet.show(this) }
+        ai.setOnLongClickListener { AssistantSheet.show(this, true); true }
+        val ap = android.widget.LinearLayout.LayoutParams(ui.dp(56), ui.dp(56))
+        ap.setMargins(ui.dp(6), 0, ui.dp(6), 0)
+        bar.addView(ai, ap)
+        tab("Apps", "apps", 3, "wheel")
+        tab("Mais", "more", 4, "more")
         dock.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 

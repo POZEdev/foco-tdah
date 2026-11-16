@@ -3,7 +3,7 @@ package com.gabriel.focotdah.domain
 /** Jeitos de falar do assistente. Cada chave tem várias frases; a semente escolhe uma sem repetir sempre a mesma. */
 object Phrases {
     private val POOL: Map<String, List<String>> = mapOf(
-        "hello" to listOf("Oi, Gabriel! O que vamos fazer?", "Opa! Pode falar.", "Oi! Estou ouvindo.", "E aí! Me diz o que precisa."),
+        "hello" to listOf("Oi, Gabriel! O que você gostaria de fazer agora?", "Opa! O que vamos fazer agora?", "Oi! Pode falar, estou ouvindo.", "E aí! Me diz o que você precisa agora."),
         "how" to listOf("Tudo certo por aqui. E você?", "Bem, obrigado! Vamos ao que importa?", "Tranquilo! Em que posso ajudar?"),
         "good" to listOf("Que bom! Aproveita esse embalo.", "Ótimo! Então vamos aproveitar a energia."),
         "thanks" to listOf("Por nada!", "Disponha.", "Sempre que precisar.", "Tamo junto!"),
@@ -17,7 +17,7 @@ object Phrases {
         "joke" to listOf("Por que o relógio foi ao médico? Porque estava perdendo tempo. Agora, foco!", "Não sou bom de piada, mas sou bom de cronômetro."),
         "who" to listOf("Sou o assistente do Foco Maria Flor. Entendo o que você fala e mexo no app por você, sem internet e sem custo."),
         "help" to listOf(
-            "Pode falar: abrir um app e o objetivo, pesquisar no YouTube ou Mercado Livre, guardar uma ideia, ver os avisos, começar uma tarefa, dizer que terminou, ou avisar que o bebê dormiu."
+            "Pode falar: abrir um app com objetivo e tempo, pesquisar no YouTube ou Mercado Livre, guardar uma ideia, criar uma tarefa, começar ou concluir uma tarefa, ver os avisos, ou avisar que o bebê dormiu."
         ),
         "ask_purpose" to listOf("Pra quê você vai abrir %s?", "Qual é o objetivo no %s?", "O que você quer fazer no %s?"),
         "ask_minutes" to listOf("Quanto tempo? 5, 10, 15 ou 20 minutos.", "Quantos minutos? Pode falar 5, 10, 15 ou 20.", "Por quanto tempo?"),

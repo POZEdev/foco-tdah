@@ -20,7 +20,7 @@ class IdeasScreen(host: Host) : Screen(host) {
     override fun build(animate: Boolean): View {
         val root = ui.column()
         root.setPadding(ui.dp(20), ui.dp(34), ui.dp(20), ui.dp(16))
-        root.addView(ui.header("Ideias") { editing = -1L; host.back() }, ui.lp())
+        root.addView(ui.text("Ideias", 26f, ui.ink, true), ui.lp())
 
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false

@@ -534,6 +534,17 @@ class Store(context: Context) {
         sp.edit().putString("ideas", arr.toString()).apply()
     }
 
+    // ---------- sessões de apps (base dos avisos rápidos da próxima versão) ----------
+    /** Guarda cada uso de app: nome, tempo previsto, tempo real e hora. Fica com os últimos 600. */
+    fun logSession(app: String, plannedMin: Int, actualMin: Int, atMs: Long) {
+        val old = try { JSONArray(sp.getString("sessions", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }
+        val keep = JSONArray()
+        val from = if (old.length() > 599) old.length() - 599 else 0
+        for (i in from until old.length()) keep.put(old.get(i))
+        keep.put(JSONObject().put("a", app).put("p", plannedMin).put("r", actualMin).put("t", atMs))
+        sp.edit().putString("sessions", keep.toString()).apply()
+    }
+
     fun clearIdeas() { sp.edit().putString("ideas", "[]").apply() }
 
     fun updateIdea(t: Long, text: String) {

@@ -54,7 +54,15 @@ object Defaults {
         DayOfWeek.THURSDAY, DayOfWeek.FRIDAY
     )
 
+    /** Bloco diário logo depois do trabalho: o WhatsApp fica liberado só enquanto ele estiver em andamento. */
+    fun mensagens(): Todo = Todo(
+        id = "mensagens", title = "Mensagens e ligações", minutes = 20,
+        firstStep = "Responder as mensagens e ligar para quem precisa. O WhatsApp fica liberado nestes minutos",
+        kind = Kind.CONTACT, offWork = true, priority = 0
+    )
+
     fun todos(): List<Todo> = listOf(
+        mensagens(),
         Todo(
             id = "avo_forro", title = "Falar com o avô: loja de forro e Pix", minutes = 10,
             firstStep = "Ligar para o avô antes do almoço e confirmar que ele fez o Pix de entrada para a loja do forro",

@@ -257,6 +257,7 @@ object Assistant {
         simple(t)?.let { return it }
         val n = t.nn()
 
+        TaskTalk.create(t.map { it.raw }, java.time.LocalDate.now().dayOfWeek)?.let { return it }
         idea(t)?.let { return it }
 
         if (has(n, "quantos avisos", "tem aviso", "tem algum aviso", "tem notificacao", "alguma notificacao", "tem algo novo", "chegou algo",
@@ -287,7 +288,7 @@ object Assistant {
 
         // terminei / parar tarefa
         if (has(n, "terminei", "acabei", "conclui", "concluido", "finalizei", "ja fiz", "feito", "ta feito", "marcar como feito", "tarefa feita",
-                "marca como feito", "terminado", "pronto", "ja terminei", "foi feito", "completei")) return Ask.FinishTask
+                "marca como feito", "terminado", "pronto", "ja terminei", "foi feito", "completei")) return matchTask(t, tasks)?.let { FinishNamedAsk(it) } ?: Ask.FinishTask
         if (has(n, "tarefa") && has(n, "parar", "para", "pausar", "pausa", "cancelar", "cancela", "desistir")) return Ask.StopTask
 
         // começar uma tarefa

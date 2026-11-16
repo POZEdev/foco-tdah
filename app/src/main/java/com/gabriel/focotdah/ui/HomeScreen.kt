@@ -226,7 +226,28 @@ class HomeScreen(host: Host) : Screen(host) {
                 }
             }
         }
-        return scroll
+        return withAssistant(scroll)
+    }
+
+    /** Botão do assistente de voz: toque para falar, segure para digitar. Só liga quando tocado. */
+    private fun withAssistant(content: View): View {
+        val frame = android.widget.FrameLayout(host.activity)
+        frame.addView(content, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        val mic = android.widget.TextView(host.activity)
+        mic.text = "🎙"
+        mic.textSize = 26f
+        mic.gravity = android.view.Gravity.CENTER
+        mic.background = ui.accentBg(30)
+        mic.elevation = ui.dp(6).toFloat()
+        ui.press(mic)
+        mic.setOnClickListener { AssistantSheet.show(host) }
+        mic.setOnLongClickListener { AssistantSheet.show(host, typeFirst = true); true }
+        val lp = android.widget.FrameLayout.LayoutParams(ui.dp(60), ui.dp(60))
+        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END
+        lp.setMargins(0, 0, ui.dp(20), ui.dp(14))
+        frame.addView(mic, lp)
+        return frame
     }
 
     /** Cartão A do fim de dia: resumo curto e um toque para fechar (o detalhe fica na tela própria). */

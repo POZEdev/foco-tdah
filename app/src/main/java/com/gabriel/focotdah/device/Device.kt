@@ -26,7 +26,9 @@ object Device {
             if (pkg == ctx.packageName) continue
             out.add(AppInfo(pkg, ri.loadLabel(pm).toString(), try { ri.loadIcon(pm) } catch (e: Exception) { null }))
         }
-        return out.sortedBy { it.label.lowercase() }
+        // ordem alfabética que respeita acentos (Á junto do A)
+        val collator = java.text.Collator.getInstance(java.util.Locale("pt", "BR"))
+        return out.sortedWith(compareBy(collator) { it.label })
     }
 
     fun launch(ctx: Context, pkg: String): Boolean {

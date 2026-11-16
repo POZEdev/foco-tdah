@@ -45,6 +45,7 @@ class MainActivity : Activity(), Host {
         }
         Device.ensureChannel(this)
         store.migrate69()
+        store.migrate612()
 
         container = FrameLayout(this)
         dock = android.widget.LinearLayout(this)

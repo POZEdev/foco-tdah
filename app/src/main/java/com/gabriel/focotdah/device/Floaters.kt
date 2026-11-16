@@ -64,8 +64,8 @@ object Floaters {
         }
         val inSession = store.sessionPkg == pkg && store.sessionApp != null && store.sessionEnd > System.currentTimeMillis()
         if (inSession) showGoal(ctx, pkg, store.sessionGoal ?: "", store.sessionApp ?: "") else hideGoal(ctx)
-        val n = store.held().size
-        if (n > 0) showBubble(ctx, n) else hideBubble(ctx)
+        // sem bolinha nem número de avisos: por cima do app fica só o objetivo
+        hideBubble(ctx)
     }
 
     fun hideAll(c: Context) {

@@ -284,7 +284,7 @@ class WeekScreen(host: Host) : Screen(host) {
             }
             r.addView(tag(txt, kind), ui.lpWrap())
             card.addView(r, ui.lp(top = 12))
-            val note = if (g.source == "troca") " · trocou o objetivo" else if (g.source == "fora") " · aberto por fora" else ""
+            val note = if (g.source == "troca") " · trocou o objetivo" else if (g.source == "fora") " · aberto por fora" else if (g.source == "aviso") " · aberto por um aviso" else ""
             card.addView(ui.text("“" + g.goal + "”" + note, 12f, ui.faint), ui.lp(top = 2))
         }
         col.addView(card, ui.lp(top = 10))

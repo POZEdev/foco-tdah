@@ -173,7 +173,7 @@ object Cover {
         b.show(false)
     }
 
-    /** Terminei: fecha o ciclo com calma. Guarda o tempo que sobrou (até 20 min no dia) e mostra o que foi feito. */
+    /** Terminei: fecha o ciclo com calma. Mostra o que foi feito e reconhece quando terminou antes (o tempo que sobra não é guardado). */
     fun finish(c: Context, pkg: String, label: String) {
         val ctx = c.applicationContext
         val s = Store(ctx)
@@ -182,9 +182,6 @@ object Cover {
         val planned = ((s.sessionEnd - s.sessionStart) / 60000L).toInt().coerceIn(1, 180)
         val used = ((now - s.sessionStart) / 60000L).toInt().coerceIn(0, planned)
         val leftMin = ((s.sessionEnd - now) / 60000L).toInt().coerceAtLeast(0)
-        val day = java.time.LocalDate.now().toEpochDay()
-        val total = (s.savedMinutes(pkg, day) + minOf(leftMin, planned)).coerceAtMost(20)
-        if (leftMin > 0) s.setSavedMinutes(pkg, day, total)
         s.closeGoal(now)
         s.setRecentGoal(pkg, "-", 1L)
         s.sessionApp = null
@@ -194,7 +191,7 @@ object Cover {
         val b = Builder(ctx)
         b.title("Concluído", if (goal.isBlank() || goal == "aberto por fora") label else goal)
         b.text("✔ Usou " + used + " de " + planned + " min")
-        if (leftMin > 0) b.text("🌱 " + total + " min guardados para hoje")
+        if (leftMin > 0) b.text("🌟 Terminou " + leftMin + " min antes do previsto. Isso é mérito.")
         b.text("Bom ter feito com calma, Gabriel.")
         val next = com.gabriel.focotdah.ui.Today(s).queue().firstOrNull()
         if (next != null) b.text("A seguir: " + next.title)

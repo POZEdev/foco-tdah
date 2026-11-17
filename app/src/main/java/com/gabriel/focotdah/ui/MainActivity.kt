@@ -197,10 +197,51 @@ class MainActivity : Activity(), Host {
         com.gabriel.focotdah.device.Cover.hide(this)
         com.gabriel.focotdah.device.Floaters.hideAll(this)
         endSession()
+        startTilt()
         com.gabriel.focotdah.device.EndDayAlarm.schedule(this)
         val top = stack.lastOrNull() ?: "home"
         // não reconstrói o formulário de edição, para não perder o que foi digitado
         if (!top.startsWith("edit:")) reload()
+    }
+
+    // ---------- efeito flutuante: o menu e o fundo acompanham a inclinação do aparelho ----------
+    private var tiltX = 0f
+    private var tiltOn = false
+    private val tiltListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val nx = (-e.values[0] / 9.8f).coerceIn(-1f, 1f)
+            tiltX += (nx - tiltX) * 0.06f
+            dock.translationX = tiltX * ui.dp(6)
+            container.translationX = -tiltX * ui.dp(3)
+        }
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+    }
+
+    private fun startTilt() {
+        if (tiltOn) return
+        try {
+            // quem desliga as animações do sistema também fica sem o efeito
+            val scale = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            if (scale == 0f) return
+            val sm = getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager
+            val acc = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+            tiltOn = sm.registerListener(tiltListener, acc, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        } catch (e: Exception) { }
+    }
+
+    private fun stopTilt() {
+        if (!tiltOn) return
+        tiltOn = false
+        try {
+            (getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(tiltListener)
+        } catch (e: Exception) { }
+        dock.animate().translationX(0f).setDuration(200).start()
+        container.animate().translationX(0f).setDuration(200).start()
+    }
+
+    override fun onPause() {
+        stopTilt()
+        super.onPause()
     }
 
     /** Voltou ao Foco: o app que estava em uso foi deixado, então o aviso de tempo perde o sentido. */
@@ -532,15 +573,21 @@ class MainActivity : Activity(), Host {
         val dir = if (forward) 1f else -1f
         view.alpha = 0f
         view.translationX = dir * shift
+        view.scaleX = 0.96f
+        view.scaleY = 0.96f
         view.animate()
             .alpha(1f)
             .translationX(0f)
-            .setDuration(280)
-            .setInterpolator(DecelerateInterpolator())
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(380)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f))
             .start()
         old.animate()
             .alpha(0f)
             .translationX(-dir * shift)
+            .scaleX(0.97f)
+            .scaleY(0.97f)
             .setDuration(200)
             .withEndAction { container.removeView(old) }
             .start()

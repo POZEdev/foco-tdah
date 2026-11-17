@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.18", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.19", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false

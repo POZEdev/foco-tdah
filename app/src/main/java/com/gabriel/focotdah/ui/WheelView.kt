@@ -101,6 +101,10 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     private var groupIndex = 0
     private var groupCount = 0
     private val groupRect = RectF()
+    private var groupY = 0f
+    private var gDown = false
+    private var gx = 0f
+    private var gy = 0f
 
     /** Quem usa a roda recebe -1 (grupo anterior), 1 (próximo) ou 0 (abrir a lista de grupos). */
     var onGroup: (Int) -> Unit = {}
@@ -133,7 +137,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
             return
         }
         val s = k().coerceAtLeast(0.8f)
-        grpP.textSize = 16f * d * s
+        grpP.textSize = 20f * d * s
         arrowP.textSize = 26f * d * s
         val label = TextUtils.ellipsize(groupLabel, grpP, radius() * 0.8f, TextUtils.TruncateAt.END).toString()
         c.drawText(label, cx(), y, grpP)
@@ -148,8 +152,8 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
                 c.drawCircle(x0 + gap * i, y + 18f * d, (if (on) 3f else 2f) * d, if (on) selDot else dot)
             }
         }
-        val w = radius() * 1.4f
-        groupRect.set(cx() - w / 2f, y - 24f * d, cx() + w / 2f, y + 28f * d)
+        groupY = y
+        groupRect.set(0f, y - 36f * d, width.toFloat(), height.toFloat())
     }
 
     /** Espaço entre os itens do anel: o bastante para os ícones não se sobreporem. */
@@ -165,7 +169,9 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     override fun blocks(rawX: Int, rawY: Int): Boolean {
         val loc = IntArray(2)
         getLocationOnScreen(loc)
-        return inRing(rawX - loc[0].toFloat(), rawY - loc[1].toFloat())
+        val lx = rawX - loc[0].toFloat()
+        val ly = rawY - loc[1].toFloat()
+        return inRing(lx, ly) || (groupCount > 0 && groupRect.contains(lx, ly))
     }
 
     private fun inRing(x: Float, y: Float): Boolean {
@@ -254,7 +260,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         if (items.isEmpty()) {
             subP.textAlign = Paint.Align.CENTER
             c.drawText("Nenhum app neste grupo.", cx(), cy(), subP)
-            drawGroup(c, cy() + 60f * d)
+            drawGroup(c, (cy() + radius() + 56f * d).coerceAtMost(height - 44f * d))
             return
         }
         val r = radius()
@@ -306,11 +312,35 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         subP.textAlign = Paint.Align.CENTER
         c.drawText(cur.sub, cx(), cy() + 6f * d * s + nl.second.height + 14f * d, subP)
         val subBase = cy() + 6f * d * s + nl.second.height + 14f * d
-        if (groupCount > 0) drawGroup(c, max(cy() + 82f * d * s, subBase + 34f * d))
-        else if (s > 0.8f) c.drawText("toque para abrir · segure para ajustar", cx(), subBase + 22f * d, subP)
+        if (s > 0.8f) c.drawText("toque para abrir · segure para ajustar", cx(), subBase + 22f * d, subP)
+        // o grupo fica no espaço livre embaixo da roda; deslizar de lado troca de grupo
+        drawGroup(c, (cy() + r + 56f * d).coerceAtMost(height - 44f * d))
+    }
+
+    private fun groupTouch(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                gDown = true
+                gx = e.x
+                gy = e.y
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_UP -> {
+                gDown = false
+                val dx = e.x - gx
+                val dy = e.y - gy
+                if (abs(dx) > 40f * d && abs(dx) > abs(dy)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onGroup(if (dx < 0) 1 else -1)
+                } else if (abs(dx) < slop && abs(dy) < slop) tap(e.x, e.y)
+            }
+            MotionEvent.ACTION_CANCEL -> gDown = false
+        }
+        return true
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (gDown || (e.actionMasked == MotionEvent.ACTION_DOWN && groupCount > 0 && groupRect.contains(e.x, e.y))) return groupTouch(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!inRing(e.x, e.y)) return false
@@ -365,7 +395,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     }
 
     private fun tap(x: Float, y: Float) {
-        if (groupCount > 0 && groupRect.contains(x, y)) {
+        if (groupCount > 0 && groupRect.contains(x, y) && abs(y - groupY) < 34f * d) {
             val third = groupRect.width() / 3f
             onGroup(if (x < groupRect.left + third) -1 else if (x > groupRect.right - third) 1 else 0)
             return

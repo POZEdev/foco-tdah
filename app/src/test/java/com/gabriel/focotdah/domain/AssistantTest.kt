@@ -52,4 +52,26 @@ class AssistantTest {
         assertTrue(Phrases.count("hello") > 2)
         assertEquals("Abrindo YouTube.", Phrases.say("opening", 0, "YouTube"))
     }
+
+    // ---------- 6.16: falar de forma mais fluida ----------
+    @Test fun nicknameZapWithDiminutive() =
+        assertEquals(Ask.OpenApp("com.whatsapp", "", 10, false), p("zap por dez minutinhos"))
+    @Test fun compoundNumber() = assertEquals(Ask.Minutes(20), p("vinte e cinco minutos"))
+    @Test fun numberWithFiller() = assertEquals(Ask.Minutes(5), p("pode ser cinco"))
+    @Test fun quarterOfHour() = assertEquals(Ask.Minutes(15), p("um quarto de hora"))
+    @Test fun halfHourDiminutive() = assertEquals(Ask.Minutes(20), p("meia horinha"))
+    @Test fun leadingBelezaIsDropped() = assertEquals(Ask.OpenApp("com.whatsapp", "", null, false), p("beleza, abre o zap"))
+    @Test fun boraTask() = assertEquals(Ask.StartTask("ingles"), p("bora inglês"))
+    @Test fun vouFazerTask() = assertEquals(Ask.StartTask("ingles"), p("vou fazer inglês agora"))
+    @Test fun finishNamedColloquial() = assertEquals(FinishNamedAsk("ingles"), p("já acabei o inglês"))
+    @Test fun finishTaPronto() = assertEquals(Ask.FinishTask, p("tá pronto"))
+    @Test fun reminderWithMe() = assertEquals(Ask.Idea("ligar pro médico"), p("me lembra de ligar pro médico"))
+    @Test fun reminderDontForget() = assertEquals(Ask.Idea("comprar fralda"), p("não esquece de comprar fralda"))
+    @Test fun greetingThenHow() = assertEquals(Ask.Chat("how"), p("opa, tudo bem?"))
+    @Test fun struggleHeadFull() = assertEquals(Ask.Chat("struggle"), p("tô com a cabeça cheia"))
+    @Test fun praiseZerei() = assertEquals(Ask.Chat("praise"), p("zerei a lista"))
+    @Test fun clockVariant() = assertEquals(Ask.Clock, p("que hora é"))
+    @Test fun nextVariant() = assertEquals(Ask.Next, p("o que eu preciso fazer"))
+    @Test fun openSearchWithFillerMinutes() =
+        assertEquals(Ask.Search("youtube", "piano", 10), p("abre o youtube pra ver piano por uns dez minutinhos"))
 }

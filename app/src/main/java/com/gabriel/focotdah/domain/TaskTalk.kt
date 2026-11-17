@@ -17,12 +17,13 @@ object TaskTalk {
         "criar uma tarefa", "criar tarefa", "cria uma tarefa", "cria tarefa", "crie uma tarefa", "crie tarefa",
         "nova tarefa", "uma nova tarefa", "adicionar uma tarefa", "adicionar tarefa", "adiciona uma tarefa", "adiciona tarefa",
         "adicione uma tarefa", "incluir tarefa", "incluir uma tarefa", "registrar tarefa", "agendar tarefa", "marcar tarefa",
-        "criar atividade", "nova atividade", "adicionar atividade", "cria atividade"
+        "criar atividade", "nova atividade", "adicionar atividade", "cria atividade",
+        "colocar uma tarefa", "coloca uma tarefa", "colocar tarefa", "poe uma tarefa", "bota uma tarefa", "inserir tarefa", "tarefa nova", "criar tarefa nova", "adicionar na rotina", "adiciona na rotina", "colocar na rotina", "coloca na rotina", "poe na rotina", "bota na rotina", "incluir na rotina", "inclui na rotina", "cria uma atividade", "criar uma atividade", "adicionar uma atividade", "adiciona uma atividade", "nova rotina"
     ).map { it.split(" ") }.sortedByDescending { it.size }
 
     private val NUM = mapOf(
         "um" to 1, "uma" to 1, "dois" to 2, "duas" to 2, "tres" to 3, "quatro" to 4, "cinco" to 5, "seis" to 6, "sete" to 7,
-        "oito" to 8, "nove" to 9, "dez" to 10, "onze" to 11, "doze" to 12, "treze" to 13, "quatorze" to 14, "quinze" to 15,
+        "oito" to 8, "nove" to 9, "dez" to 10, "onze" to 11, "doze" to 12, "treze" to 13, "quatorze" to 14, "quinze" to 15, "dezesseis" to 16, "dezessete" to 17, "dezoito" to 18, "dezenove" to 19,
         "vinte" to 20, "trinta" to 30, "quarenta" to 40, "cinquenta" to 50, "sessenta" to 60
     )
     private val DAYS = mapOf(
@@ -36,7 +37,29 @@ object TaskTalk {
 
     private class W(val raw: String, val n: String)
 
-    private fun words(text: String): List<W> =
+    private fun words(text: String): List<W> = mergeW(rawWords(text))
+
+    private val TENS = mapOf("vinte" to 20, "trinta" to 30, "quarenta" to 40, "cinquenta" to 50, "sessenta" to 60)
+
+    /** "vinte e cinco" vira um número só: 25. */
+    private fun mergeW(w: List<W>): List<W> {
+        val out = ArrayList<W>()
+        var i = 0
+        while (i < w.size) {
+            val a = TENS[w[i].n]
+            val u = if (a != null && i + 2 < w.size && w[i + 1].n == "e") NUM[w[i + 2].n] else null
+            if (a != null && u != null && u in 1..9) {
+                out.add(W(w[i].raw + " e " + w[i + 2].raw, (a + u).toString()))
+                i += 3
+            } else {
+                out.add(w[i])
+                i += 1
+            }
+        }
+        return out
+    }
+
+    private fun rawWords(text: String): List<W> =
         text.replace(Regex("[,;:!?]+"), " ").trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             .map { W(it, Voice.norm(it).replace(" ", "")) }.filter { it.n.isNotEmpty() }
 
@@ -47,11 +70,13 @@ object TaskTalk {
         for (i in w.indices) {
             val v = num(w[i].n)
             val nx = w.getOrNull(i + 1)?.n
-            if (v != null && nx != null && nx in setOf("min", "mins", "minuto", "minutos")) return Pair(v.coerceIn(1, 240), drop(w, i, 2))
+            if (v != null && nx != null && nx in setOf("min", "mins", "minuto", "minutos", "minutinho", "minutinhos", "minutao")) return Pair(v.coerceIn(1, 240), drop(w, i, 2))
             if (v != null && nx != null && nx in setOf("hora", "horas") && w.getOrNull(i - 1)?.n != "as") return Pair((v * 60).coerceIn(1, 240), drop(w, i, 2))
             val m = Regex("^(\\d{1,3})(min|mins)$").find(w[i].n)
             if (m != null) return Pair(m.groupValues[1].toInt().coerceIn(1, 240), drop(w, i, 1))
-            if (w[i].n == "meia" && nx == "hora") return Pair(30, drop(w, i, 2))
+            if ((w[i].n == "um" || w[i].n == "uns") && nx == "quarto" && w.getOrNull(i + 2)?.n == "de" && w.getOrNull(i + 3)?.n.orEmpty() in setOf("hora", "horas")) return Pair(15, drop(w, i, 4))
+            if (w[i].n == "meia" && (nx == "hora" || nx == "horinha")) return Pair(30, drop(w, i, 2))
+            if (w[i].n == "uma" && nx == "horinha") return Pair(60, drop(w, i, 2))
         }
         return Pair(null, w)
     }
@@ -63,6 +88,27 @@ object TaskTalk {
     }
 
     /** Tira "às 15h", "15h30", "as 8 horas" e devolve minutos desde meia-noite e o resto. */
+    private val DAYPART: List<Pair<List<String>, Int>> = listOf(
+        listOf("depois", "do", "almoco") to 13 * 60, listOf("antes", "de", "dormir") to 22 * 60,
+        listOf("de", "manha") to 8 * 60, listOf("pela", "manha") to 8 * 60,
+        listOf("de", "tarde") to 14 * 60, listOf("a", "tarde") to 14 * 60, listOf("pela", "tarde") to 14 * 60,
+        listOf("de", "noite") to 20 * 60, listOf("a", "noite") to 20 * 60, listOf("pela", "noite") to 20 * 60,
+        listOf("meio", "dia") to 12 * 60, listOf("no", "almoco") to 12 * 60 + 30
+    ).sortedByDescending { it.first.size }
+
+    /** Depois da hora: "e meia", "da tarde", "da noite", "da manhã". Devolve (minutos a somar, palavras a tirar). */
+    private fun suffix(w: List<W>, at: Int, h: Int): Pair<Int, Int> {
+        var add = 0
+        var used = 0
+        if (w.getOrNull(at)?.n == "e" && w.getOrNull(at + 1)?.n == "meia") { add += 30; used += 2 }
+        if (w.getOrNull(at + used)?.n == "da") {
+            val part = w.getOrNull(at + used + 1)?.n.orEmpty()
+            if (part == "manha" || part == "madrugada") used += 2
+            else if (part == "tarde" || part == "noite") { if (h in 1..11) add += 12 * 60; used += 2 }
+        }
+        return Pair(add, used)
+    }
+
     private fun takeHour(w: List<W>): Pair<Int?, List<W>> {
         for (i in w.indices) {
             val m = Regex("^(\\d{1,2})h(\\d{2})?$").find(w[i].n)
@@ -70,16 +116,25 @@ object TaskTalk {
                 val h = m.groupValues[1].toInt()
                 if (h in 0..23) {
                     val pre = i > 0 && w[i - 1].n == "as"
-                    return Pair(h * 60 + (m.groupValues[2].ifEmpty { "0" }).toInt(), if (pre) dropAt(w, i - 1, 2) else dropAt(w, i, 1))
+                    val from = if (pre) i - 1 else i
+                    val (add, extra) = suffix(w, i + 1, h)
+                    val mins = h * 60 + (m.groupValues[2].ifEmpty { "0" }).toInt() + add
+                    return Pair(mins, w.subList(0, from) + w.subList(minOf(i + 1 + extra, w.size), w.size))
                 }
             }
             if ((w[i].n == "as" || w[i].n == "a") && i + 1 < w.size) {
                 val h = num(w[i + 1].n)
                 if (h != null && h in 0..23) {
                     val unit = w.getOrNull(i + 2)?.n
-                    val n = if (unit == "horas" || unit == "hora" || unit == "h") 3 else 2
-                    return Pair(h * 60, w.subList(0, i) + w.subList(minOf(i + n, w.size), w.size))
+                    val used = if (unit == "horas" || unit == "hora" || unit == "h") 3 else 2
+                    val (add, extra) = suffix(w, i + used, h)
+                    return Pair(h * 60 + add, w.subList(0, i) + w.subList(minOf(i + used + extra, w.size), w.size))
                 }
+            }
+        }
+        for ((p, mm) in DAYPART) {
+            for (i in 0..w.size - p.size) {
+                if (p.indices.all { w[i + it].n == p[it] }) return Pair(mm, dropAt(w, i, p.size))
             }
         }
         return Pair(null, w)
@@ -131,7 +186,7 @@ object TaskTalk {
 
     /** Frase inteira de criar tarefa, ou null se não for isso. [today] decide o "amanhã". */
     fun create(raw: List<String>, today: DayOfWeek): Ask? {
-        val w = raw.map { W(it, Voice.norm(it).replace(" ", "")) }.filter { it.n.isNotEmpty() }
+        val w = mergeW(raw.map { W(it, Voice.norm(it).replace(" ", "")) }.filter { it.n.isNotEmpty() })
         for (p in CREATE) {
             if (w.size >= p.size && p.indices.all { w[it].n == p[it] }) {
                 val rest = w.subList(p.size, w.size)

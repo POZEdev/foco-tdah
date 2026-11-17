@@ -123,7 +123,7 @@ class MainActivity : Activity(), Host {
             swX = e.rawX
             swY = e.rawY
             val top = stack.lastOrNull() ?: "home"
-            // só troca de tela deslizando no menu de baixo ou logo acima dele (cerca de um dedo)
+            // só troca de tela deslizando em cima do próprio menu de baixo (a roda e os grupos ficam livres)
             swOk = !top.startsWith("edit:") && inSwipeZone(e.rawY)
         }
         val handled = super.dispatchTouchEvent(e)
@@ -139,7 +139,7 @@ class MainActivity : Activity(), Host {
         if (dock.visibility != View.VISIBLE || dock.height == 0) return false
         val loc = IntArray(2)
         dock.getLocationOnScreen(loc)
-        return rawY >= loc[1] - ui.dp(64)
+        return rawY >= loc[1]
     }
 
     /** Áreas que usam o gesto horizontal (a roda, listas que rolam de lado) não trocam de tela. */

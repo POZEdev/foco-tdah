@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.text.Layout
 import android.text.StaticLayout
@@ -86,7 +87,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     private var lastIndex = -1
     private var longFired = false
     private val longRun = Runnable {
-        if (!moved && items.isNotEmpty() && inCenter(downX, downY)) {
+        if (!moved && items.isNotEmpty() && inCenter(downX, downY) && !groupRect.contains(downX, downY)) {
             longFired = true
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             items[pos.roundToInt().coerceIn(0, items.size - 1)].onMenu()
@@ -94,6 +95,62 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     }
 
     private var nameCache: Pair<String, StaticLayout>? = null
+
+    // ---------- grupo no centro da roda: ‹ Bancos › ----------
+    private var groupLabel = ""
+    private var groupIndex = 0
+    private var groupCount = 0
+    private val groupRect = RectF()
+
+    /** Quem usa a roda recebe -1 (grupo anterior), 1 (próximo) ou 0 (abrir a lista de grupos). */
+    var onGroup: (Int) -> Unit = {}
+
+    private val grpP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ui.ink
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    private val arrowP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ui.faint
+        textAlign = Paint.Align.CENTER
+    }
+    private val selDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFFF5A9C8.toInt()
+    }
+
+    /** [count] = 0 esconde o seletor (busca, ou tela deitada). */
+    fun setGroup(label: String, index: Int, count: Int) {
+        groupLabel = label
+        groupIndex = index
+        groupCount = count
+        invalidate()
+    }
+
+    private fun drawGroup(c: Canvas, y: Float) {
+        if (groupCount <= 0) {
+            groupRect.setEmpty()
+            return
+        }
+        val s = k().coerceAtLeast(0.8f)
+        grpP.textSize = 16f * d * s
+        arrowP.textSize = 26f * d * s
+        val label = TextUtils.ellipsize(groupLabel, grpP, radius() * 0.8f, TextUtils.TruncateAt.END).toString()
+        c.drawText(label, cx(), y, grpP)
+        val half = grpP.measureText(label) / 2f + 20f * d
+        if (groupIndex > 0) c.drawText("‹", cx() - half, y + 3f * d, arrowP)
+        if (groupIndex < groupCount - 1) c.drawText("›", cx() + half, y + 3f * d, arrowP)
+        if (groupCount in 2..14) {
+            val gap = 10f * d
+            val x0 = cx() - gap * (groupCount - 1) / 2f
+            for (i in 0 until groupCount) {
+                val on = i == groupIndex
+                c.drawCircle(x0 + gap * i, y + 18f * d, (if (on) 3f else 2f) * d, if (on) selDot else dot)
+            }
+        }
+        val w = radius() * 1.4f
+        groupRect.set(cx() - w / 2f, y - 24f * d, cx() + w / 2f, y + 28f * d)
+    }
 
     /** Espaço entre os itens do anel: o bastante para os ícones não se sobreporem. */
     private fun step(): Float {
@@ -197,6 +254,7 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         if (items.isEmpty()) {
             subP.textAlign = Paint.Align.CENTER
             c.drawText("Nenhum app neste grupo.", cx(), cy(), subP)
+            drawGroup(c, cy() + 60f * d)
             return
         }
         val r = radius()
@@ -247,7 +305,9 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
         c.restore()
         subP.textAlign = Paint.Align.CENTER
         c.drawText(cur.sub, cx(), cy() + 6f * d * s + nl.second.height + 14f * d, subP)
-        if (s > 0.8f) c.drawText("toque para abrir · segure para ajustar", cx(), cy() + 6f * d * s + nl.second.height + 36f * d, subP)
+        val subBase = cy() + 6f * d * s + nl.second.height + 14f * d
+        if (groupCount > 0) drawGroup(c, max(cy() + 82f * d * s, subBase + 34f * d))
+        else if (s > 0.8f) c.drawText("toque para abrir · segure para ajustar", cx(), subBase + 22f * d, subP)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -305,6 +365,11 @@ class WheelView(context: Context, private val ui: Ui, private val gray: Boolean)
     }
 
     private fun tap(x: Float, y: Float) {
+        if (groupCount > 0 && groupRect.contains(x, y)) {
+            val third = groupRect.width() / 3f
+            onGroup(if (x < groupRect.left + third) -1 else if (x > groupRect.right - third) 1 else 0)
+            return
+        }
         if (items.isEmpty()) return
         val idx = pos.roundToInt().coerceIn(0, items.size - 1)
         if (inCenter(x, y)) {

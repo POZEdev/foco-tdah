@@ -55,4 +55,28 @@ class TaskTalkTest {
     @Test fun finishActive() = assertEquals(Ask.FinishTask, p("terminei"))
 
     @Test fun cleanSearchDropsFiller() = assertEquals("Python", TaskTalk.cleanSearch("eu quero pesquisar sobre Python"))
+
+    // ---------- 6.16: horários e números falados ----------
+    @Test fun createAtNightHour() {
+        val a = TaskTalk.create("criar tarefa estudar inglês às 8 da noite".split(" "), DayOfWeek.MONDAY) as NewTaskAsk
+        assertEquals("estudar inglês", a.title)
+        assertEquals(Sched(true, setOf(DayOfWeek.MONDAY), 1200, "hoje"), a.sched)
+    }
+
+    @Test fun createTomorrowMorningCompoundMinutes() {
+        val a = TaskTalk.create("criar tarefa ler amanhã de manhã vinte e cinco minutos".split(" "), DayOfWeek.MONDAY) as NewTaskAsk
+        assertEquals("ler", a.title)
+        assertEquals(25, a.minutes)
+        assertEquals(Sched(true, setOf(DayOfWeek.TUESDAY), 480, "amanhã"), a.sched)
+    }
+
+    @Test fun halfPastHour() = assertEquals(510, TaskTalk.parseWhen("hoje às 8 e meia", DayOfWeek.MONDAY)!!.startMin)
+
+    @Test fun weeklyMorning() {
+        val s = TaskTalk.parseWhen("toda segunda de manhã", DayOfWeek.WEDNESDAY)!!
+        assertEquals(480, s.startMin)
+        assertEquals("toda segunda", s.label)
+    }
+
+    @Test fun quarterHourAnswer() = assertEquals(15, TaskTalk.parseMinutes("um quarto de hora"))
 }

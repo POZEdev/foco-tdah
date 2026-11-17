@@ -176,6 +176,7 @@ object Floaters {
             if (goalY < 0) goalY = dp(c, 44)
             draggable(c, row, { goalY = it }, { Cover.showGoalMenu(c, pkg, label) }) { x ->
                 if (x >= ok.left - dp(c, 4)) {
+                    finishInsight(c)
                     Cover.finish(c, pkg, label)
                 } else {
                     compact = !compact
@@ -187,9 +188,44 @@ object Floaters {
             goalText = gt
             timeText = tt
             goalPkg = pkg
+            startInsight(c)
             handler.removeCallbacks(ticker)
             handler.post(ticker)
         } catch (e: Exception) { goalView = null }
+    }
+
+    private var insightFor = 0L
+
+    private fun dayStart(): Long {
+        val k = java.util.Calendar.getInstance()
+        k.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        k.set(java.util.Calendar.MINUTE, 0)
+        k.set(java.util.Calendar.SECOND, 0)
+        k.set(java.util.Calendar.MILLISECOND, 0)
+        return k.timeInMillis
+    }
+
+    /** Ao começar o uso: um aviso curto se o histórico mostra um padrão (passa do tempo, muitas vezes hoje). */
+    private fun startInsight(c: Context) {
+        try {
+            val st = Store(c)
+            if (st.sessionStart == 0L || st.sessionStart == insightFor) return
+            insightFor = st.sessionStart
+            val app = st.sessionApp ?: return
+            val msg = com.gabriel.focotdah.domain.Insights.onStart(st.usedSessions(), app, dayStart())
+            if (msg != null) android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { }
+    }
+
+    /** Ao tocar no ✔: compara o tempo usado com o combinado. */
+    private fun finishInsight(c: Context) {
+        try {
+            val st = Store(c)
+            val used = ((System.currentTimeMillis() - st.sessionStart) / 60_000L).toInt()
+            val planned = if (st.sessionEnd > st.sessionStart) ((st.sessionEnd - st.sessionStart) / 60_000L).toInt() else 0
+            val msg = com.gabriel.focotdah.domain.Insights.onFinish(planned, used)
+            if (msg != null) android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { }
     }
 
     private fun hideGoal(c: Context) {

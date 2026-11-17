@@ -15,8 +15,6 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -77,13 +75,9 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private lateinit var stepsBox: LinearLayout
     private lateinit var wave: Wave
     private lateinit var input: android.widget.EditText
-    private lateinit var speakerPill: TextView
     private lateinit var shortcuts: LinearLayout
 
     private var recognizer: SpeechRecognizer? = null
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var afterTts: (() -> Unit)? = null
     private var seed = (System.currentTimeMillis() / 1000L).toInt()
 
     // ---------- o que a conversa já sabe ----------
@@ -178,13 +172,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         box.addView(bottom, ui.lp(top = 14))
 
         val tools = ui.row()
-        tools.addView(ui.pill("🎙 Falar", accent = true, small = true) { stopTts(); listen() }, ui.lp(weight = 1f, end = 8))
-        speakerPill = ui.pill(speakLabel(), small = true) {
-            AssistantPrefs.setSpeaks(act, !AssistantPrefs.speaks(act))
-            speakerPill.text = speakLabel()
-            if (!AssistantPrefs.speaks(act)) stopTts()
-        }
-        tools.addView(speakerPill, ui.lp(weight = 1f))
+        tools.addView(ui.pill("🎙 Falar", accent = true, small = true) { listen() }, ui.lp(weight = 1f))
         box.addView(tools, ui.lp(top = 10))
 
         d.setContentView(box)
@@ -200,29 +188,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         }
         d.show()
         refresh()
-        if (AssistantPrefs.speaks(act)) {
-            tts = TextToSpeech(act) { st ->
-                if (st == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale("pt", "BR")
-                    try {
-                        val best = tts?.voices
-                            ?.filter { it.locale.language == "pt" && !it.isNetworkConnectionRequired && !it.features.contains("notInstalled") }
-                            ?.sortedWith(compareByDescending<android.speech.tts.Voice> { it.locale.country == "BR" }.thenByDescending { it.quality })
-                            ?.firstOrNull()
-                        if (best != null) tts?.voice = best
-                        tts?.setSpeechRate(0.95f)
-                    } catch (e: Exception) { }
-                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(id: String?) {}
-                        @Deprecated("Deprecated in Java")
-                        override fun onError(id: String?) { handler.post { finishSpeech() } }
-                        override fun onDone(id: String?) { handler.post { finishSpeech() } }
-                    })
-                    ttsReady = true
-                }
-                handler.post { greet() }
-            }
-        } else greet()
+        greet()
     }
 
     private fun greet() {
@@ -237,33 +203,13 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         say(Phrases.say("hello", seed), true)
     }
 
-    private fun speakLabel() = if (AssistantPrefs.speaks(act)) "🔊 Fala: ligada" else "🔇 Fala: desligada"
-
     // ---------- falar e ouvir ----------
     private fun say(msg: String, thenListen: Boolean) {
         if (closed) return
         title.text = msg
         refresh()
-        val t = tts
-        if (AssistantPrefs.speaks(act) && ttsReady && t != null) {
-            status.text = "● Falando"
-            wave.active = false
-            afterTts = { if (thenListen) listen() }
-            t.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "u" + (seed++))
-        } else if (thenListen) {
-            handler.postDelayed({ listen() }, 250)
-        } else status.text = "● Pronto"
-    }
-
-    private fun finishSpeech() {
-        val f = afterTts
-        afterTts = null
-        if (!closed) f?.invoke()
-    }
-
-    private fun stopTts() {
-        afterTts = null
-        try { tts?.stop() } catch (e: Exception) { }
+        if (thenListen) handler.postDelayed({ listen() }, 250)
+        else status.text = "● Pronto"
     }
 
     private fun listen() {
@@ -339,7 +285,6 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         val t = input.text.toString().trim()
         if (t.isEmpty()) return
         input.setText("")
-        stopTts()
         handle(t)
     }
 
@@ -491,7 +436,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
             val r = ui.row()
             for (k in i until minOf(i + 2, items.size)) {
                 val item = items[k]
-                r.addView(ui.pill(item.first, small = true) { stopTts(); item.second() }, ui.lp(weight = 1f, end = if (k == i && i + 1 < items.size) 8 else 0))
+                r.addView(ui.pill(item.first, small = true) { item.second() }, ui.lp(weight = 1f, end = if (k == i && i + 1 < items.size) 8 else 0))
             }
             shortcuts.addView(r, ui.lp(top = if (i == 0) 0 else 8))
             i += 2
@@ -730,13 +675,10 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     }
 
     // ---------- fechar ----------
-    private fun speaking(): Boolean = AssistantPrefs.speaks(act) && ttsReady && tts != null
-
-    /** Fala [msg] e, quando terminar (ou em instantes, sem voz), faz [action]. */
+    /** Mostra [msg] em texto e, em instantes, faz [action]. */
     private fun sayThen(msg: String, action: () -> Unit) {
         say(msg, false)
-        if (speaking()) afterTts = { handler.postDelayed({ action() }, 300) }
-        else handler.postDelayed({ action() }, 1100)
+        handler.postDelayed({ action() }, 1100)
     }
 
     private fun finish(msg: String) = sayThen(msg) { close() }
@@ -751,7 +693,5 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         handler.removeCallbacksAndMessages(null)
         try { recognizer?.cancel(); recognizer?.destroy() } catch (e: Exception) { }
         recognizer = null
-        try { tts?.stop(); tts?.shutdown() } catch (e: Exception) { }
-        tts = null
     }
 }

@@ -66,6 +66,13 @@ class WheelScreen(host: Host) : Screen(host) {
         val chipRow = if (land) ui.column() else ui.row()
         var query = ""
 
+        // seletor de grupo no centro da roda (em pé): setas trocam, tocar no nome abre a lista
+        fun groupSync() {
+            val idx = present.indexOfFirst { it.key == selectedKey }
+            if (!land && query.isBlank() && idx >= 0) wheel.setGroup(present[idx].label, idx, present.size)
+            else wheel.setGroup("", 0, 0)
+        }
+
         fun load(restore: Boolean) {
             val q = query.trim().lowercase()
             val list = if (q.isNotEmpty()) {
@@ -84,6 +91,7 @@ class WheelScreen(host: Host) : Screen(host) {
             }
             val start = if (restore) list.indexOfFirst { it.pkg == lastPkg }.coerceAtLeast(0) else 0
             wheel.setItems(items, start)
+            groupSync()
         }
 
         fun chipLp(): LinearLayout.LayoutParams =
@@ -133,37 +141,21 @@ class WheelScreen(host: Host) : Screen(host) {
             wp.leftMargin = ui.dp(12)
             root.addView(wheel, wp)
         } else {
-            // grupos numa fileira vertical à esquerda; a roda dos apps ocupa o resto
-            val railCol = ui.column()
-            fun rail() {
-                railCol.removeAllViews()
-                for (gi in present) {
-                    val p = ui.pill(gi.label, accent = selectedKey == gi.key, small = true) {
-                        selectedKey = gi.key
-                        store.wheelGroup = gi.key
-                        rail()
-                        load(false)
-                    }
-                    p.maxLines = 1
-                    p.ellipsize = android.text.TextUtils.TruncateAt.END
-                    p.setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
-                    railCol.addView(p, ui.lp(bottom = 6))
-                }
+            // a roda ocupa a largura toda; o grupo fica no centro dela
+            fun pickGroup(i: Int) {
+                val gi = present.getOrNull(i) ?: return
+                selectedKey = gi.key
+                store.wheelGroup = gi.key
+                load(false)
             }
-            rail()
-            val railSv = ScrollView(host.activity)
-            railSv.isVerticalScrollBarEnabled = false
-            railSv.tag = "noswipe"
-            railSv.addView(railCol, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            dialView = railSv
-            val body = ui.row()
-            body.addView(railSv, LinearLayout.LayoutParams(ui.dp(88), ViewGroup.LayoutParams.MATCH_PARENT))
-            val wp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            wp.leftMargin = ui.dp(8)
-            body.addView(wheel, wp)
-            val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            bl.topMargin = ui.dp(10)
-            root.addView(body, bl)
+            wheel.onGroup = { dir ->
+                val idx = present.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+                if (dir == 0) ui.listDialog("Grupo", present.map { it.label }) { i -> pickGroup(i) }
+                else pickGroup(idx + dir)
+            }
+            val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            wp.topMargin = ui.dp(6)
+            root.addView(wheel, wp)
         }
 
         load(true)

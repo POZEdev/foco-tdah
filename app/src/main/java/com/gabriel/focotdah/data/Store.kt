@@ -545,6 +545,19 @@ class Store(context: Context) {
         sp.edit().putString("sessions", keep.toString()).apply()
     }
 
+    /** Os usos já registrados, do mais antigo ao mais novo (base dos avisos rápidos). */
+    fun usedSessions(): List<com.gabriel.focotdah.domain.UsedSession> {
+        val out = ArrayList<com.gabriel.focotdah.domain.UsedSession>()
+        try {
+            val arr = JSONArray(sp.getString("sessions", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(com.gabriel.focotdah.domain.UsedSession(o.optString("a"), o.optInt("p"), o.optInt("r"), o.optLong("t")))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
     fun clearIdeas() { sp.edit().putString("ideas", "[]").apply() }
 
     fun updateIdea(t: Long, text: String) {

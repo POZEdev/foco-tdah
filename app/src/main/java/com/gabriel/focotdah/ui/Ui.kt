@@ -114,7 +114,7 @@ class Ui(val activity: Activity) {
     fun header(title: String, onBack: () -> Unit): LinearLayout {
         val r = row()
         r.gravity = Gravity.CENTER_VERTICAL
-        r.addView(pill("‹ Voltar", small = true) { onBack() }, lpWrap())
+        r.addView(iconButton(Icons(this).view("back", ink), size = 20, pad = 10) { onBack() }, lpWrap())
         val p = lp(weight = 1f)
         p.leftMargin = dp(12)
         r.addView(text(title, 20f, ink, true), p)
@@ -287,9 +287,9 @@ class Ui(val activity: Activity) {
         v.setOnTouchListener { view, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN ->
-                    view.animate().setStartDelay(0).scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
+                    view.animate().setStartDelay(0).scaleX(0.94f).scaleY(0.94f).setDuration(100).setInterpolator(DecelerateInterpolator()).start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    view.animate().setStartDelay(0).scaleX(1f).scaleY(1f).setDuration(140).start()
+                    view.animate().setStartDelay(0).scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(android.view.animation.OvershootInterpolator(3.2f)).start()
             }
             false
         }
@@ -300,13 +300,17 @@ class Ui(val activity: Activity) {
         for (i in 0 until parent.childCount) {
             val c = parent.getChildAt(i)
             c.alpha = 0f
-            c.translationY = dp(18).toFloat()
+            c.translationY = dp(26).toFloat()
+            c.scaleX = 0.95f
+            c.scaleY = 0.95f
             c.animate()
                 .alpha(1f)
                 .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
                 .setStartDelay(startDelay + i * 45L)
-                .setDuration(340)
-                .setInterpolator(DecelerateInterpolator())
+                .setDuration(460)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.0f))
                 .start()
         }
     }
@@ -338,6 +342,10 @@ class Ui(val activity: Activity) {
             }
         }
         build(box, d)
+        box.scaleX = 0.9f
+        box.scaleY = 0.9f
+        box.alpha = 0f
+        box.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(340).setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
         d.show()
         return d
     }

@@ -41,56 +41,60 @@ object Assistant {
     private val NUM = mapOf(
         "um" to 1, "uma" to 1, "dois" to 2, "duas" to 2, "tres" to 3, "quatro" to 4, "cinco" to 5,
         "seis" to 6, "sete" to 7, "oito" to 8, "nove" to 9, "dez" to 10, "onze" to 11, "doze" to 12,
-        "treze" to 13, "quatorze" to 14, "quinze" to 15, "vinte" to 20, "trinta" to 30
+        "treze" to 13, "quatorze" to 14, "quinze" to 15, "dezesseis" to 16, "dezessete" to 17, "dezoito" to 18, "dezenove" to 19,
+        "vinte" to 20, "trinta" to 30, "quarenta" to 40, "cinquenta" to 50, "sessenta" to 60
     )
-    private val MIN_UNIT = setOf("min", "mins", "minuto", "minutos")
+    private val TENS = mapOf("vinte" to 20, "trinta" to 30, "quarenta" to 40, "cinquenta" to 50, "sessenta" to 60)
+    private val UNITS = NUM.filter { it.value in 1..9 }
+    private val MIN_UNIT = setOf("min", "mins", "minuto", "minutos", "minutinho", "minutinhos", "minutao")
     private val PRE_NUM = setOf("por", "durante", "em", "ate", "de", "com", "uns", "umas", "mais")
 
     private val YES = setOf(
         "sim", "claro", "pode", "pode sim", "isso", "isso mesmo", "ok", "okay", "certo", "beleza", "bora", "vamos",
-        "com certeza", "positivo", "manda", "faz", "fechado", "confirmo", "confirmado", "uhum", "aham", "quero", "quero sim", "por favor"
+        "com certeza", "positivo", "manda", "faz", "fechado", "confirmo", "confirmado", "uhum", "aham", "quero", "quero sim", "por favor", "pode ser", "pode mandar", "pode fazer", "pode abrir", "manda ver", "bora la", "vamo", "vamos la", "isso ai", "exato", "exatamente", "correto", "afirmativo", "sim por favor", "sim senhor", "claro que sim", "obvio", "ta", "ta bom", "tabom", "blz", "fechou", "pode crer", "demorou", "ta certo"
     )
     private val NO = setOf(
         "nao", "nao quero", "agora nao", "deixa", "deixa pra la", "deixa para la", "esquece", "esquece isso", "nenhum", "negativo",
-        "nao obrigado", "nao precisa", "nada", "nao pode", "melhor nao"
+        "nao obrigado", "nao precisa", "nada", "nao pode", "melhor nao", "nao quero nao", "nao nao", "nao pode ser", "nem", "jamais", "de jeito nenhum", "nao precisa nao", "agora nao da", "outra hora", "depois", "mais tarde", "deixa quieto", "deixa estar", "ja chega", "nao valeu", "nope", "nah"
     )
     private val CANCEL = setOf(
         "cancelar", "cancela", "cancele", "para", "parar", "pare", "fechar", "fecha", "feche", "sair", "chega", "fim",
-        "encerrar", "encerra", "desistir", "desisto", "voltar atras"
+        "encerrar", "encerra", "desistir", "desisto", "voltar atras", "para tudo", "pode parar", "pare tudo", "parar tudo", "fecha isso", "fecha ai", "sair daqui", "fechar assistente", "esquece tudo", "para ai"
     )
     private val REPEAT = setOf(
         "repete", "repetir", "repita", "de novo", "fala de novo", "pode repetir", "nao entendi", "nao ouvi", "como", "hein", "o que",
-        "que", "como assim", "perdao", "o que voce disse", "repete por favor"
+        "que", "como assim", "perdao", "o que voce disse", "repete por favor", "como e", "o que foi", "pode falar de novo", "repete isso", "de novo por favor", "nao entendi nada", "nao compreendi", "pode repetir isso", "falou o que"
     )
     private val DEFAULT = setOf(
-        "padrao", "o padrao", "tanto faz", "qualquer", "qualquer um", "o de sempre", "normal", "o normal", "como sempre", "sem tempo", "pode ser o padrao"
+        "padrao", "o padrao", "tanto faz", "qualquer", "qualquer um", "o de sempre", "normal", "o normal", "como sempre", "sem tempo", "pode ser o padrao", "o padrao mesmo", "pode ser o normal", "qualquer tempo", "qualquer coisa", "tanto faz pra mim", "tanto faz mesmo", "o mesmo", "o mesmo de sempre", "do jeito de sempre", "sem preferencia", "como quiser", "voce escolhe", "escolhe voce", "escolhe ai", "decide voce", "o que voce achar melhor", "deixo com voce"
     )
 
     private val HELLO = setOf(
         "oi", "ola", "opa", "e ai", "eai", "fala", "oi claude", "ola claude", "oi foco", "ola foco", "oi assistente", "ola assistente",
-        "bom dia", "boa tarde", "boa noite", "e ai claude", "salve", "hey", "ei", "alo", "fala ai"
+        "bom dia", "boa tarde", "boa noite", "e ai claude", "salve", "hey", "ei", "alo", "fala ai", "oie", "oii", "oiee", "eae", "bom dia claude", "boa tarde claude", "boa noite claude", "opa e ai", "e ae"
     )
     private val HOW = setOf(
-        "tudo bem", "tudo bom", "como vai", "como voce esta", "como esta voce", "como voce ta", "tudo certo", "como vai voce", "tudo bem com voce"
+        "tudo bem", "tudo bom", "como vai", "como voce esta", "como esta voce", "como voce ta", "tudo certo", "como vai voce", "tudo bem com voce", "tudo joia", "tudo tranquilo", "td bem", "tudo em paz", "e voce", "como esta", "como voce vai", "como ta voce"
     )
     private val THANKS = setOf(
         "obrigado", "obrigada", "valeu", "brigado", "muito obrigado", "muito obrigada", "show", "legal", "top", "perfeito", "otimo",
-        "boa", "gracas", "agradeco", "valeu demais", "obrigadao"
+        "boa", "gracas", "agradeco", "valeu demais", "obrigadao", "obg", "vlw", "valeu mesmo", "obrigadissimo", "agradecido", "tmj", "maravilha", "excelente", "bacana", "massa", "joia", "show de bola", "nota dez"
     )
-    private val BYE = setOf("tchau", "ate logo", "ate mais", "ate amanha", "falou", "flw", "ate depois", "ate a proxima", "boa noite pra voce")
+    private val BYE = setOf("tchau", "ate logo", "ate mais", "ate amanha", "falou", "flw", "ate depois", "ate a proxima", "boa noite pra voce", "ate ja", "fui", "to indo", "vou nessa", "xau", "tchauzinho", "beijo", "abraco", "tenha um bom dia")
 
     /** Cortesias e começos de frase que não mudam o pedido. */
     private val LEADING = listOf(
         "por favor", "bom dia", "boa tarde", "boa noite", "ei", "oi", "ola", "opa", "claude", "assistente", "foco", "entao", "ah", "hm", "hum",
         "olha", "escuta", "pode", "poderia", "podia", "consegue", "voce pode", "voce poderia", "voce consegue", "me ajuda a", "me ajuda", "me",
         "eu quero", "eu queria", "eu gostaria de", "eu preciso", "eu vou", "quero", "queria", "gostaria de", "preciso", "vamos", "bora", "vai",
-        "la", "agora", "tipo", "assim", "so"
+        "la", "agora", "tipo", "assim", "so",
+        "ta bom", "ta", "pois e", "pois", "vou comecar a", "vou comecar", "vou querer", "vou", "deixa eu", "da pra", "da para", "tem como voce", "tem como", "sera que voce", "sera que da pra", "sera que", "voce podia me", "voce podia", "voce pode me", "me da", "cara", "mano", "parceiro", "amigo", "e ai", "eai", "eae", "salve", "hey", "beleza", "blz", "certo", "ok", "okay", "to querendo", "estou querendo", "so queria", "so quero", "queria so", "quero so", "preciso so", "faz o favor de", "faca o favor de", "por gentileza", "quero que voce", "preciso que voce", "queria que voce", "gostaria que voce", "tenho que", "tenho de", "quero muito", "preciso muito", "to com vontade de", "estou com vontade de", "me deu vontade de", "bateu vontade de", "tenho vontade de", "vontade de"
     ).sortedByDescending { it.split(" ").size }
-    private val TRAILING = listOf("por favor", "obrigado", "obrigada", "valeu", "ai", "ta")
+    private val TRAILING = listOf("por favor", "obrigado", "obrigada", "valeu", "ai", "ta", "pra mim", "para mim", "pf", "pfv", "pfvr", "por gentileza", "se possivel", "ne", "ja", "rapido", "rapidinho", "entao", "ta bom")
 
     private val OPEN_VERBS = setOf(
         "abrir", "abre", "abra", "entrar", "entra", "acessar", "acessa", "ir", "va", "ve", "ver", "mostrar", "mostra",
-        "mostre", "exibir", "exibe", "voltar", "volta", "leva", "levar", "chama", "chamar", "iniciar", "inicia", "lancar"
+        "mostre", "exibir", "exibe", "voltar", "volta", "leva", "levar", "chama", "chamar", "iniciar", "inicia", "lancar", "checa", "checar", "confere", "conferir"
     )
     private val SEARCH_VERBS = setOf(
         "pesquisar", "pesquisa", "pesquise", "buscar", "busca", "busque", "procurar", "procura", "procure", "achar", "acha",
@@ -119,7 +123,10 @@ object Assistant {
         listOf("regras") to "settings:regras", listOf("grupos") to "settings:grupos", listOf("atalhos") to "settings:atalhos",
         listOf("extras") to "settings:extras",
         listOf("ajustes") to "settings", listOf("configuracoes") to "settings", listOf("configuracao") to "settings",
-        listOf("configurar") to "settings", listOf("opcoes") to "settings", listOf("permissoes") to "settings"
+        listOf("configurar") to "settings", listOf("opcoes") to "settings", listOf("permissoes") to "settings",
+        listOf("lista", "de", "tarefas") to "tasks", listOf("afazeres") to "tasks", listOf("pendencias") to "tasks", listOf("agenda") to "tasks",
+        listOf("anotacoes") to "ideas", listOf("bloco", "de", "notas") to "ideas", listOf("resumo", "da", "semana") to "week", listOf("balanco") to "week",
+        listOf("resumo") to "week", listOf("menu") to "more", listOf("definicoes") to "settings", listOf("preferencias") to "settings"
     ).sortedByDescending { it.first.size }
 
     /** Nome falado de cada tela (para "Abrindo os avisos"). */
@@ -141,17 +148,17 @@ object Assistant {
 
     private val TASK_WORDS = mapOf(
         "mensagens" to listOf("mensagens", "mensagem", "ligacoes", "ligacao", "recados"),
-        "ingles" to listOf("ingles", "duolingo"),
-        "exercicio" to listOf("exercicio", "exercicios", "treino", "treinar", "corrida", "correr", "calistenia", "academia"),
-        "python" to listOf("python", "programar", "codigo"),
-        "piano" to listOf("piano"),
-        "pais" to listOf("pais", "franca"),
-        "avos_ligacao" to listOf("avos", "avo"),
+        "ingles" to listOf("ingles", "duolingo", "english", "idiomas"),
+        "exercicio" to listOf("exercicio", "exercicios", "treino", "treinar", "corrida", "correr", "calistenia", "academia", "malhar", "musculacao", "caminhada", "caminhar", "alongar", "alongamento", "yoga", "flexao", "flexoes", "pedalar"),
+        "python" to listOf("python", "programar", "codigo", "codar", "programacao"),
+        "piano" to listOf("piano", "teclado"),
+        "pais" to listOf("pais", "franca", "mae", "pai"),
+        "avos_ligacao" to listOf("avos", "avo", "vovo", "vovos", "vo"),
         "avos_visita" to listOf("visita", "visitar"),
-        "fotos" to listOf("fotos", "fotografar")
+        "fotos" to listOf("fotos", "fotografar", "foto", "fotografia", "album")
     )
     private val START_VERBS = setOf(
-        "comecar", "comeca", "comece", "iniciar", "inicia", "inicie", "fazer", "faz", "partiu", "bora", "vamos", "vai", "retomar", "retoma", "continuar"
+        "comecar", "comeca", "comece", "iniciar", "inicia", "inicie", "fazer", "faz", "partiu", "bora", "vamos", "vai", "retomar", "retoma", "continuar", "estudar", "praticar", "treinar", "correr", "programar", "ligar", "visitar", "tocar"
     )
 
     // ---------- números ----------
@@ -163,7 +170,33 @@ object Assistant {
         val cleaned = text.replace(Regex("[,;:!?]+"), " ").replace(Regex("\\.+(\\s|$)"), " ").trim()
         for (w in cleaned.split(Regex("\\s+"))) {
             val n = Voice.norm(w).replace(" ", "")
-            if (n.isNotEmpty()) out.add(Tok(w, n))
+            if (n.isEmpty()) continue
+            val nick = NICK[n]
+            if (nick == null) out.add(Tok(w, n)) else for (part in nick.split(" ")) out.add(Tok(part, part))
+        }
+        return merge(out)
+    }
+
+    /** Apelidos falados: "zap" vira WhatsApp, "insta" vira Instagram. */
+    private val NICK = mapOf(
+        "zap" to "whatsapp", "zapzap" to "whatsapp", "whats" to "whatsapp", "wpp" to "whatsapp", "zapp" to "whatsapp",
+        "insta" to "instagram", "yt" to "youtube", "face" to "facebook", "spoti" to "spotify", "mercadolivre" to "mercado livre"
+    )
+
+    /** "vinte e cinco" vira um número só: 25. */
+    private fun merge(t: List<Tok>): List<Tok> {
+        val out = ArrayList<Tok>()
+        var i = 0
+        while (i < t.size) {
+            val a = TENS[t[i].n]
+            val u = if (a != null && i + 2 < t.size && t[i + 1].n == "e") UNITS[t[i + 2].n] else null
+            if (a != null && u != null) {
+                out.add(Tok(t[i].raw + " e " + t[i + 2].raw, (a + u).toString()))
+                i += 3
+            } else {
+                out.add(t[i])
+                i += 1
+            }
         }
         return out
     }
@@ -193,7 +226,9 @@ object Assistant {
             if (v != null && i + 1 < t.size && t[i + 1].n in MIN_UNIT) return Pair(minutes(v), cut(t, i, i + 2))
             val m = Regex("^(\\d{1,3})(min|mins)$").find(t[i].n)
             if (m != null) return Pair(minutes(m.groupValues[1].toInt()), cut(t, i, i + 1))
-            if (t[i].n == "meia" && i + 1 < t.size && t[i + 1].n == "hora") return Pair(minutes(30), cut(t, i, i + 2))
+            if ((t[i].n == "um" || t[i].n == "uns") && i + 3 < t.size && t[i + 1].n == "quarto" && t[i + 2].n == "de" && t[i + 3].n in setOf("hora", "horas")) return Pair(minutes(15), cut(t, i, i + 4))
+            if (t[i].n == "meia" && i + 1 < t.size && t[i + 1].n in setOf("hora", "horinha")) return Pair(minutes(30), cut(t, i, i + 2))
+            if (t[i].n == "uma" && i + 1 < t.size && t[i + 1].n == "horinha") return Pair(minutes(60), cut(t, i, i + 2))
             if (t[i].n == "uma" && i + 1 < t.size && t[i + 1].n == "hora") return Pair(minutes(60), cut(t, i, i + 2))
         }
         return Pair(null, t)
@@ -257,42 +292,42 @@ object Assistant {
         simple(t)?.let { return it }
         val n = t.nn()
 
-        TaskTalk.create(t.map { it.raw }, java.time.LocalDate.now().dayOfWeek)?.let { return it }
+        TaskTalk.create(t.flatMap { it.raw.split(" ") }, java.time.LocalDate.now().dayOfWeek)?.let { return it }
         idea(t)?.let { return it }
 
         if (has(n, "quantos avisos", "tem aviso", "tem algum aviso", "tem notificacao", "alguma notificacao", "tem algo novo", "chegou algo",
-                "chegou alguma coisa", "o que chegou", "algum recado", "algum aviso", "avisos pendentes", "tem recado", "tem mensagem pra mim", "novidades")) return Ask.NoticeCount
-        if (has(n, "que horas", "que horas sao", "horario atual", "me diz as horas", "a hora")) return Ask.Clock
+                "chegou alguma coisa", "o que chegou", "algum recado", "algum aviso", "avisos pendentes", "tem recado", "tem mensagem pra mim", "novidades", "tem algo pra mim", "alguem me chamou", "alguem mandou mensagem", "chegou mensagem", "tem mensagem", "tem novidade", "tem aviso novo", "algum aviso novo", "quantas notificacoes", "quantas mensagens", "quantos recados", "tem recado novo", "recebi algo", "o que me mandaram")) return Ask.NoticeCount
+        if (has(n, "que horas", "que horas sao", "horario atual", "me diz as horas", "a hora", "que hora e", "qual a hora", "qual e a hora", "me da as horas", "me fala as horas", "me diz a hora", "que horas e", "hora certa", "que horas tem", "as horas")) return Ask.Clock
         if (has(n, "o que tenho agora", "o que vem agora", "o que vem depois", "proxima tarefa", "qual a proxima", "qual e a proxima",
                 "o que faco agora", "o que eu faco agora", "o que fazer agora", "o que e agora", "o que tem pra hoje", "o que falta",
-                "minha agenda", "meu dia", "o que tenho pra hoje", "o que eu tenho agora", "qual e a tarefa", "qual a tarefa", "o que tem agora")) return Ask.Next
+                "minha agenda", "meu dia", "o que tenho pra hoje", "o que eu tenho agora", "qual e a tarefa", "qual a tarefa", "o que tem agora", "o que eu devo fazer", "o que devo fazer", "e agora", "proximo passo", "qual o proximo passo", "me diz o que fazer", "me fala o que fazer", "qual e o plano", "o que tem pra fazer", "o que tem na agenda", "o que tem hoje", "tarefas de hoje", "minhas tarefas de hoje", "o que tenho que fazer", "o que preciso fazer", "o que eu preciso fazer", "o que eu tenho que fazer", "o que tem que ser feito", "o que ta pendente", "o que falta fazer", "decide por mim", "escolhe pra mim", "o que faco", "o que eu faco", "por onde eu comeco", "qual a prioridade", "qual e a prioridade")) return Ask.Next
 
-        if (has(n, "bebe")) {
-            val off = has(n, "desligar", "desliga", "desligue", "acabou", "terminou", "parar", "para", "tirar", "dormiu", "voltei", "voltou", "ja dormiu")
+        if (has(n, "bebe", "nenem")) {
+            val off = has(n, "desligar", "desliga", "desligue", "acabou", "terminou", "parar", "para", "tirar", "dormiu", "voltei", "voltou", "ja dormiu", "adormeceu", "pegou no sono", "caiu no sono", "apagou")
             return if (off) Ask.BabyOff else Ask.BabyOn
         }
 
         if (has(n, "o que voce faz", "o que voce sabe fazer", "o que posso falar", "o que eu posso falar", "como voce funciona", "comandos",
-                "ajuda", "como usar", "o que posso pedir", "exemplos", "o que da pra fazer", "o que voce pode fazer")) return Ask.Chat("help")
+                "ajuda", "como usar", "o que posso pedir", "exemplos", "o que da pra fazer", "o que voce pode fazer", "como funciona", "o que voce entende", "quais comandos", "lista de comandos", "o que posso dizer", "o que da pra falar", "me ensina")) return Ask.Chat("help")
         if (has(n, "quem e voce", "quem e vc", "qual seu nome", "qual e o seu nome", "voce e quem", "voce e uma ia", "voce e inteligente", "como voce se chama")) return Ask.Chat("who")
         if (has(n, "conta uma piada", "piada", "me faz rir", "algo engracado")) return Ask.Chat("joke")
-        if (has(n, "consegui", "mandei bem", "arrasei", "fiz tudo", "terminei tudo", "bati a meta")) return Ask.Chat("praise")
+        if (has(n, "consegui", "mandei bem", "arrasei", "fiz tudo", "terminei tudo", "bati a meta", "zerei a lista", "zerei", "bati tudo", "cumpri tudo", "cumpri a meta", "mandei muito bem", "hoje rendeu", "rendeu muito", "fui bem hoje", "dia produtivo", "fechei o dia")) return Ask.Chat("praise")
 
         val verbOpen = t.isNotEmpty() && (t[0].n in OPEN_VERBS || t[0].n in SEARCH_VERBS)
         val struggle = has(n, "cansado", "cansada", "sem foco", "sem vontade", "procrastinando", "procrastinei", "distraido", "distraida",
             "nao consigo", "travado", "travada", "ansioso", "ansiosa", "estressado", "estressada", "perdido", "perdida", "desanimado",
             "desanimada", "sobrecarregado", "sobrecarregada", "por onde comecar", "sem energia", "confuso", "confusa", "nao to conseguindo",
-            "nao estou conseguindo", "to sem", "estou sem", "preguica", "bagunca")
+            "nao estou conseguindo", "to sem", "estou sem", "preguica", "bagunca", "sem concentracao", "nao consigo focar", "nao consigo me concentrar", "nao consigo comecar", "disperso", "dispersa", "com sono", "sonolento", "sonolenta", "esgotado", "esgotada", "exausto", "exausta", "muita coisa na cabeca", "cabeca cheia", "mente cheia", "mente acelerada", "cabeca a mil", "nao sei o que fazer", "nao sei por onde", "to mal", "estou mal", "baixo astral", "triste", "irritado", "irritada", "nervoso", "nervosa", "agitado", "agitada", "inquieto", "inquieta", "sem paciencia", "adiando", "enrolando", "enrolei", "perdendo tempo", "perdi tempo", "perdi o foco", "rolando o feed", "scrollando", "viciado no celular", "preso no celular", "muita distracao")
         if (struggle && !verbOpen) return Ask.Chat("struggle")
-        if (!verbOpen && has(n, "estou bem", "to bem", "tudo otimo", "estou feliz", "to feliz", "to otimo", "estou otimo")) return Ask.Chat("good")
+        if (!verbOpen && has(n, "estou bem", "to bem", "tudo otimo", "estou feliz", "to feliz", "to otimo", "estou otimo", "to animado", "estou animado", "to animada", "estou animada", "to motivado", "estou motivado", "to motivada", "estou motivada", "to empolgado", "to empolgada", "to focado", "estou focado", "to focada", "estou focada", "to produtivo", "to produtiva", "to inspirado", "to inspirada", "to de boa", "to tranquilo", "estou tranquilo", "to tranquila", "estou tranquila", "to contente", "estou contente", "to com energia", "estou com energia", "dia bom", "to satisfeito", "to satisfeita")) return Ask.Chat("good")
 
         // terminei / parar tarefa
         if (has(n, "terminei", "acabei", "conclui", "concluido", "finalizei", "ja fiz", "feito", "ta feito", "marcar como feito", "tarefa feita",
-                "marca como feito", "terminado", "pronto", "ja terminei", "foi feito", "completei")) return matchTask(t, tasks)?.let { FinishNamedAsk(it) } ?: Ask.FinishTask
+                "marca como feito", "terminado", "pronto", "ja terminei", "foi feito", "completei", "ja acabei", "acabou", "ja acabou", "ja conclui", "fiz a tarefa", "fechei a tarefa", "dei conta", "ta pronto", "ja ta pronto", "pronto ja", "finalizado", "finalizada", "concluida", "feita", "terminada", "terminou", "ja ta feito", "ja esta feito", "tarefa concluida")) return matchTask(t, tasks)?.let { FinishNamedAsk(it) } ?: Ask.FinishTask
         if (has(n, "tarefa") && has(n, "parar", "para", "pausar", "pausa", "cancelar", "cancela", "desistir")) return Ask.StopTask
 
         // começar uma tarefa
-        val startVerb = t.isNotEmpty() && (t[0].n in START_VERBS || has(n, "hora de", "hora do", "hora da"))
+        val startVerb = t.isNotEmpty() && (t[0].n in START_VERBS || (all[0].n in START_VERBS && !verbOpen) || has(n, "hora de", "hora do", "hora da") || (t.size <= 3 && has(n, "agora") && !verbOpen))
         if (startVerb) matchTask(t, tasks)?.let { return Ask.StartTask(it) }
 
         // telas
@@ -313,7 +348,10 @@ object Assistant {
         return Ask.Unknown(text.trim())
     }
 
-    private val FILL_AFTER_MIN = setOf("por", "favor", "pode", "ser", "seria", "queria", "quero", "uns", "de", "em", "durante", "com", "ate", "tempo", "so")
+    private val FILL_AFTER_MIN = setOf(
+        "por", "favor", "pode", "ser", "seria", "queria", "quero", "uns", "umas", "de", "em", "durante", "com", "ate", "tempo", "so",
+        "mais", "la", "ai", "entao", "tipo", "ta", "mesmo", "assim", "agora", "pra", "para", "acho", "deixa", "coloca", "bota", "poe", "faz", "fica", "fique", "vai", "seja"
+    )
 
     /** Respostas curtas: sim, não, cancelar, repetir, só um número... */
     private fun simple(t: List<Tok>): Ask? {
@@ -329,8 +367,9 @@ object Assistant {
         if (n in BYE) return Ask.Chat("bye")
         val (m, rest) = takeMinutes(t)
         if (m != null && rest.all { it.n in FILL_AFTER_MIN }) return Ask.Minutes(m)
-        if (t.size == 1) {
-            val v = t[0].n.toIntOrNull() ?: NUM[t[0].n]
+        val nums = t.filter { (it.n.toIntOrNull() ?: NUM[it.n]) != null }
+        if (nums.size == 1 && (t.size == 1 || nums[0].n !in setOf("um", "uma")) && t.all { it === nums[0] || it.n in FILL_AFTER_MIN || it.n in MIN_UNIT }) {
+            val v = nums[0].n.toIntOrNull() ?: NUM[nums[0].n]
             if (v != null && v >= 1) return Ask.Minutes(minutes(v))
         }
         return null
@@ -341,7 +380,8 @@ object Assistant {
         "anota", "anotar", "anote", "guardar uma ideia", "guardar ideia", "guarda uma ideia", "guarda ideia", "guarde uma ideia",
         "salvar uma ideia", "salvar ideia", "registrar uma ideia", "registrar ideia", "fazer uma anotacao", "fazer anotacao",
         "anotacao", "lembrar de", "me lembra de", "me lembrar de", "lembrete", "nota", "tive uma ideia", "ideia nova", "uma anotacao",
-        "quero anotar", "quero guardar"
+        "quero anotar", "quero guardar",
+        "lembra de", "lembre de", "lembra eu de", "nao esquece de", "nao esquecer de", "nao me deixa esquecer de", "anota ai que", "anota isso", "anota pra mim", "salva ai", "guarda ai", "registra ai", "registra", "bota na lista", "poe na lista", "coloca na lista", "joga nas ideias", "pensei em", "veio uma ideia", "tive um insight", "insight", "ideia de"
     ).map { w(it) }.sortedByDescending { it.size }
 
     private fun idea(t: List<Tok>): Ask? {
@@ -400,7 +440,7 @@ object Assistant {
     private val ALIASES: List<Pair<List<String>, String>> = listOf(
         listOf("mercado", "livre") to "ml", listOf("play", "store") to "play", listOf("youtube") to "youtube", listOf("spotify") to "spotify",
         listOf("waze") to "waze", listOf("mapas") to "maps", listOf("mapa") to "maps", listOf("maps") to "maps", listOf("google") to "google",
-        listOf("internet") to "google", listOf("navegador") to "google", listOf("chrome") to "google"
+        listOf("internet") to "google", listOf("navegador") to "google", listOf("chrome") to "google", listOf("gps") to "maps"
     ).sortedByDescending { it.first.size }
 
     private val IMPLIED: Map<String, String> = mapOf(

@@ -116,6 +116,31 @@ class Icons(private val ui: Ui) {
                 p.moveTo(5f, 12.5f); p.lineTo(10f, 17.5f); p.lineTo(19f, 7f)
                 c.drawPath(p, st)
             }
+            "back" -> {
+                val p = Path()
+                p.moveTo(14.5f, 5.5f); p.lineTo(8f, 12f); p.lineTo(14.5f, 18.5f)
+                c.drawPath(p, st)
+            }
+            "close" -> {
+                c.drawLine(6f, 6f, 18f, 18f, st); c.drawLine(18f, 6f, 6f, 18f, st)
+            }
+            "gear" -> {
+                c.drawCircle(12f, 12f, 3.2f, st)
+                c.drawCircle(12f, 12f, 7f, st)
+                for (k in 0 until 8) {
+                    val a = Math.toRadians(k * 45.0)
+                    val cs = Math.cos(a).toFloat()
+                    val sn = Math.sin(a).toFloat()
+                    c.drawLine(12f + 7f * cs, 12f + 7f * sn, 12f + 9.6f * cs, 12f + 9.6f * sn, st)
+                }
+            }
+            "tasks" -> {
+                c.drawLine(10f, 7f, 19f, 7f, st); c.drawLine(10f, 12f, 19f, 12f, st); c.drawLine(10f, 17f, 19f, 17f, st)
+                val a = Path()
+                a.moveTo(4.5f, 7f); a.lineTo(6f, 8.5f); a.lineTo(8f, 5.8f)
+                c.drawPath(a, st)
+                c.drawCircle(6f, 12f, 1.2f, st); c.drawCircle(6f, 17f, 1.2f, st)
+            }
         }
     }
 }

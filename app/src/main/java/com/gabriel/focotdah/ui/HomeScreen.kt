@@ -68,6 +68,8 @@ class HomeScreen(host: Host) : Screen(host) {
         head.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(weight = 1f, end = 8))
         val icons = Icons(ui)
         val babyOn = today.baby()
+        // coração: bom-dia para a família, uma conversa de cada vez, o Foco segue sozinho para a próxima
+        head.addView(ui.iconButton(icons.view("heart", ui.ink), size = 22, pad = 10) { FamilyFlow.onTap(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
         // favoritos: uma estrela abre um balão com os atalhos; tocou, abriu, o balão fecha
         val quicks = store.quicks()
         if (quicks.isNotEmpty()) {

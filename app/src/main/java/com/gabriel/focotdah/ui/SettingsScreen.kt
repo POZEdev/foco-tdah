@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.23", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.24", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -103,7 +103,11 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             java.time.ZoneId.systemDefault(),
             store.workStartHour,
             store.workEndHour,
-            { pkg -> com.gabriel.focotdah.device.UsageLog.label(ctx, pkg) }
+            { pkg -> com.gabriel.focotdah.device.UsageLog.label(ctx, pkg) },
+            extra = listOf(
+                "Água registrada: " + com.gabriel.focotdah.domain.Water.fmt(store.waterToday(java.time.LocalDate.now().toEpochDay())),
+                "Desbloqueios marcados como hábito: " + store.habitsToday(java.time.LocalDate.now().toEpochDay())
+            )
         )
         try {
             val send = Intent(Intent.ACTION_SEND)

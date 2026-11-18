@@ -663,6 +663,15 @@ class Store(context: Context) {
 
     fun setUsageDay(day: Long, json: String) { sp.edit().putString("usage" + day, json).apply() }
 
+    /** Família (bom-dia): contato e mensagem de cada pessoa, separados dos atalhos rápidos. */
+    fun famPhone(key: String): String = sp.getString("famPhone_" + key, "") ?: ""
+    fun famName(key: String): String = sp.getString("famName_" + key, "") ?: ""
+    fun setFamContact(key: String, name: String, phone: String) {
+        sp.edit().putString("famName_" + key, name).putString("famPhone_" + key, phone).apply()
+    }
+    fun famMsg(key: String): String = sp.getString("famMsg_" + key, "") ?: ""
+    fun setFamMsg(key: String, text: String) { sp.edit().putString("famMsg_" + key, text).apply() }
+
     /** Atalhos rápidos da tela Hoje, na ordem em que foram escolhidos. */
     fun quicks(): List<Quick> {
         val out = ArrayList<Quick>()

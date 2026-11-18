@@ -134,6 +134,36 @@ class Icons(private val ui: Ui) {
                     c.drawLine(12f + 7f * cs, 12f + 7f * sn, 12f + 9.6f * cs, 12f + 9.6f * sn, st)
                 }
             }
+            "heart" -> {
+                val p = Path()
+                p.moveTo(12f, 20f)
+                p.cubicTo(5f, 15f, 3f, 11f, 3f, 8.5f)
+                p.cubicTo(3f, 6f, 5f, 4.5f, 7.2f, 4.5f)
+                p.cubicTo(9.2f, 4.5f, 11f, 5.8f, 12f, 7.6f)
+                p.cubicTo(13f, 5.8f, 14.8f, 4.5f, 16.8f, 4.5f)
+                p.cubicTo(19f, 4.5f, 21f, 6f, 21f, 8.5f)
+                p.cubicTo(21f, 11f, 19f, 15f, 12f, 20f)
+                p.close()
+                c.drawPath(p, st)
+            }
+            "drop" -> {
+                val p = Path()
+                p.moveTo(12f, 3.5f)
+                p.cubicTo(12f, 3.5f, 5.5f, 10.5f, 5.5f, 14.5f)
+                p.cubicTo(5.5f, 18.5f, 8.4f, 21f, 12f, 21f)
+                p.cubicTo(15.6f, 21f, 18.5f, 18.5f, 18.5f, 14.5f)
+                p.cubicTo(18.5f, 10.5f, 12f, 3.5f, 12f, 3.5f)
+                p.close()
+                c.drawPath(p, st)
+            }
+            "book" -> {
+                val a = Path()
+                a.moveTo(12f, 6.5f); a.lineTo(5f, 5f); a.lineTo(5f, 18f); a.lineTo(12f, 19.5f); a.close()
+                c.drawPath(a, st)
+                val b = Path()
+                b.moveTo(12f, 6.5f); b.lineTo(19f, 5f); b.lineTo(19f, 18f); b.lineTo(12f, 19.5f); b.close()
+                c.drawPath(b, st)
+            }
             "tasks" -> {
                 c.drawLine(10f, 7f, 19f, 7f, st); c.drawLine(10f, 12f, 19f, 12f, st); c.drawLine(10f, 17f, 19f, 17f, st)
                 val a = Path()

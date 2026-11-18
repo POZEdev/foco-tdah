@@ -733,6 +733,17 @@ class Store(context: Context) {
         get() = sp.getLong("waterAskAt", 0L)
         set(v) { sp.edit().putLong("waterAskAt", v).apply() }
 
+    /** Última pausa de água de hora em hora avisada (dia*24 + hora). */
+    var waterHourKey: Long
+        get() = sp.getLong("waterHourKey", -1L)
+        set(v) { sp.edit().putLong("waterHourKey", v).apply() }
+
+    /** Desbloqueios que você marcou como "era hábito" (zera a cada dia). */
+    fun habitsToday(day: Long): Int = if (sp.getLong("habitDay", -1L) == day) sp.getInt("habitN", 0) else 0
+    fun addHabit(day: Long) {
+        sp.edit().putLong("habitDay", day).putInt("habitN", habitsToday(day) + 1).apply()
+    }
+
     /** Link da conversa de estudo (botão Estudar). */
     var studyLink: String
         get() = sp.getString("studyLink", "") ?: ""

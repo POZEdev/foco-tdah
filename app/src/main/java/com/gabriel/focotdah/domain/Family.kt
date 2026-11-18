@@ -9,11 +9,12 @@ object Family {
         Person("mae", "mãe", listOf("mãe", "mae", "mamãe", "mamae")),
         Person("pai", "pai", listOf("pai", "papai")),
         Person("avom", "avô", listOf("avô", "vovô", "vô")),
-        Person("avof", "avó", listOf("avó", "vovó", "vó"))
+        Person("avof", "avó", listOf("avó", "vovó", "vó")),
+        Person("irmao", "irmão", listOf("irmão", "irmao", "mano"))
     )
 
     /** Ordem do bom-dia: mãe, pai, avô, avó. */
-    val MORNING = listOf("mae", "pai", "avom", "avof")
+    val MORNING = listOf("mae", "pai", "avom", "avof", "irmao")
 
     /** Pausas de 7 minutos (água, alongar e falar com a família), nos dias úteis. */
     val WINDOWS = listOf(
@@ -25,7 +26,18 @@ object Family {
 
     private const val GRACE_MIN = 45
 
-    fun morningText(term: String): String = "Oi, bom dia, tudo bem com você, $term? Te amo."
+    /** Mensagem padrão de cada pessoa (dá para trocar em Ajustes, Família). */
+    fun defaultText(key: String): String = when (key) {
+        "mae" -> "Bom dia, mãe! Dormiu bem? Pensei em você assim que acordei. Te amo muito! ❤️"
+        "pai" -> "Bom dia, pai! Como você está? Passei só pra te dar um abraço e dizer que te amo. ❤️"
+        "avom" -> "Bom dia, vô! Como o senhor passou a noite? Passei pra dar um abraço e dizer que te amo. ❤️"
+        "avof" -> "Bom dia, vó! Como a senhora está hoje? Passei pra dar um abraço bem apertado. Te amo! ❤️"
+        "irmao" -> "Bom dia, irmão! Como você tá? Passei só pra dar um abraço. Conta comigo pra tudo. ❤️"
+        else -> "Bom dia! Passei só pra dar um abraço. Te amo. ❤️"
+    }
+
+    /** A mensagem escolhida por você; se estiver vazia, a padrão. */
+    fun textFor(key: String, custom: String): String = if (custom.isBlank()) defaultText(key) else custom.trim()
 
     fun term(key: String): String = ALL.firstOrNull { it.key == key }?.term ?: key
 

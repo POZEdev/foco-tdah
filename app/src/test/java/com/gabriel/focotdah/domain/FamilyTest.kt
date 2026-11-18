@@ -7,8 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FamilyTest {
-    @Test fun morningTextUsesTerm() {
-        assertEquals("Oi, bom dia, tudo bem com você, mãe? Te amo.", Family.morningText("mãe"))
+    @Test fun defaultTextExistsForEveryone() {
+        for (p in Family.ALL) {
+            assertTrue(Family.defaultText(p.key).startsWith("Bom dia"))
+        }
+        assertTrue(Family.defaultText("mae").contains("mãe"))
+    }
+
+    @Test fun customTextWinsWhenFilled() {
+        assertEquals("Oi!", Family.textFor("pai", "  Oi! "))
+        assertEquals(Family.defaultText("pai"), Family.textFor("pai", "   "))
+    }
+
+    @Test fun brotherIsMatched() {
+        assertTrue(Family.matches("Irmão", "irmao"))
+        assertFalse(Family.matches("Irmão", "pai"))
     }
 
     @Test fun grandparentsAreNotMixed() {
@@ -26,7 +39,7 @@ class FamilyTest {
     }
 
     @Test fun morningOrder() {
-        assertEquals(listOf("mae", "pai", "avom", "avof"), Family.MORNING)
+        assertEquals(listOf("mae", "pai", "avom", "avof", "irmao"), Family.MORNING)
         assertEquals("pai e mãe", Family.terms(listOf("pai", "mae")))
     }
 

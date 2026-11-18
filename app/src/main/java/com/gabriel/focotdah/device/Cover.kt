@@ -32,6 +32,9 @@ object Cover {
     private val handler = Handler(Looper.getMainLooper())
     private var searchTapped = false
 
+    /** Pacote que precisa continuar na frente para a espera do WhatsApp seguir na tela (some se o usuário sair dele). */
+    var waitPkg: String? = null
+
     /** App de distração aberto por fora: primeiro o aviso, depois (se quiser) o objetivo ali mesmo. */
     fun showPurpose(c: Context, pkg: String, label: String, minutes: Int, delaySec: Int, hidden: Boolean) {
         val ctx = c.applicationContext
@@ -43,6 +46,65 @@ object Cover {
         b.primary("Dizer o objetivo") { form(ctx, pkg, label, minutes, delaySec) }
         b.back(label)
         b.show(false)
+    }
+
+    /**
+     * WhatsApp no expediente: espera antes de abrir, sem campo de texto (qualquer frase seria aceita).
+     * Desistir é o caminho mais fácil. O "dia ruim" é uma saída lenta: espera maior e mais tempo.
+     * launch = true quando veio do Foco (abre o app ao fim); false quando o app já está aberto por trás.
+     */
+    fun showWait(c: Context, pkg: String, label: String, seconds: Int, minutes: Int, launch: Boolean, slow: Boolean = false) {
+        val ctx = c.applicationContext
+        if (System.currentTimeMillis() < Store(ctx).babyUntil) return
+        val b = Builder(ctx)
+        b.title("Foco", label)
+        b.text(if (slow) "Dia ruim. Sem pressa: respire enquanto a espera passa." else "Horário de trabalho. Você realmente precisa disso agora?")
+        val status = b.text("Abre em " + seconds + " s.")
+        b.primary("Desistir e voltar ao Foco") { goHome(ctx, label) }
+        var left = seconds
+        var ready = false
+        val open = b.secondary("Abrir por " + minutes + " min") {
+            if (ready) openAfterWait(ctx, pkg, label, minutes, launch, slow)
+        }
+        open.alpha = 0.35f
+        if (!slow) {
+            b.secondary("Dia ruim: 30 min, espera de 5 min") { showWait(ctx, pkg, label, 300, 30, launch, true) }
+        }
+        b.show(false)
+        waitPkg = if (launch) ctx.packageName else pkg
+        val mine = view
+        val tick = object : Runnable {
+            override fun run() {
+                if (view == null || view !== mine) return
+                left -= 1
+                if (left > 0) {
+                    status.text = "Abre em " + left + " s."
+                    handler.postDelayed(this, 1000)
+                } else {
+                    ready = true
+                    status.text = "Pronto. Se ainda precisar, abra."
+                    open.alpha = 1f
+                }
+            }
+        }
+        handler.postDelayed(tick, 1000)
+    }
+
+    private fun openAfterWait(ctx: Context, pkg: String, label: String, minutes: Int, launch: Boolean, slow: Boolean) {
+        val s = Store(ctx)
+        val now = System.currentTimeMillis()
+        val goal = if (slow) "dia ruim" else "espera cumprida"
+        s.sessionApp?.let { Device.cancelTimeUp(ctx, it) }
+        Device.scheduleTimeUp(ctx, label, minutes)
+        s.sessionApp = label
+        s.sessionStart = now
+        s.sessionPkg = pkg
+        s.sessionGoal = goal
+        s.sessionNext = null
+        s.startGoal(GoalEntry(now, pkg, label, goal, minutes, source = "espera"))
+        Live.show(ctx, pkg, label, goal, minutes)
+        hide(ctx)
+        if (launch) Device.launch(ctx, pkg)
     }
 
     /** O formulário do objetivo, por cima do próprio app. */
@@ -202,6 +264,7 @@ object Cover {
     fun isShowing(): Boolean = view != null
 
     fun hide(c: Context) {
+        waitPkg = null
         val v = view ?: return
         try {
             (c.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)

@@ -132,6 +132,9 @@ object Watcher {
             }
         }
         val pkg = top ?: lastPkg ?: return
+        // saiu do app durante a espera: a tela de espera some junto
+        val waiting = Cover.waitPkg
+        if (waiting != null && pkg != waiting) Cover.hide(c)
         // pausa do bebê: tudo liberado, sem trava nem flutuantes
         if (now < Store(c).babyUntil) {
             Floaters.hideAll(c)
@@ -152,14 +155,16 @@ object Watcher {
 
         val g = Groups(store).of(pkg).base
         val lim = store.limit(pkg)
-        val action = Outside.action(Rules.gate(pkg, Rules.entryFor(g, store.purposeAll, lim), lim, store.commLiberated()))
+        val nowLdt = LocalDateTime.now()
+        val work = Rules.isWorkTime(nowLdt, store.workStartHour, store.workEndHour)
+        val rawAction = Outside.action(Rules.gate(pkg, Rules.entryFor(g, store.purposeAll, lim), lim, store.commLiberated(), work))
+        // sem "Aparecer por cima" não dá para cobrir o app: volta ao comportamento antigo (pedir o objetivo)
+        val action = if (rawAction == Outside.Action.WAIT && !android.provider.Settings.canDrawOverlays(c)) Outside.Action.PURPOSE else rawAction
         if (action == Outside.Action.NONE) return
 
         val label = try {
             c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
         } catch (ex: Exception) { pkg }
-        val nowLdt = LocalDateTime.now()
-        val work = Rules.isWorkTime(nowLdt, store.workStartHour, store.workEndHour)
         val minutes = if (lim != null && lim > 0) lim else if (action == Outside.Action.TIME) Rules.commLimitMinutes(work) else if (pkg.startsWith("com.whatsapp")) 5 else 10
 
         // voltou a um app com objetivo ainda valendo (ex.: indo e voltando do WhatsApp): continua sem pedir a frase
@@ -174,6 +179,12 @@ object Watcher {
             store.sessionGoal = recent.first
             store.sessionNext = null
             Live.show(c, pkg, label, recent.first, left)
+            return
+        }
+
+        // WhatsApp no expediente: a tela de espera cobre o app, sem sessão até a espera acabar
+        if (action == Outside.Action.WAIT) {
+            Cover.showWait(c, pkg, label, 60, 5, false)
             return
         }
 

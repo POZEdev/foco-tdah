@@ -317,6 +317,14 @@ class MainActivity : Activity(), Host {
             show("notices", animate = true, forward = true)
             return
         }
+        // aviso da pausa da água de hora em hora: abre o registro de água
+        if (intent != null && intent.getStringExtra("open") == "water") {
+            stack.clear()
+            stack.add("home")
+            show("home", animate = false, forward = true)
+            WaterUi.show(this)
+            return
+        }
         // aviso do bom-dia (8h) ou da pausa da família: abre as conversas em sequência
         if (intent != null && intent.getStringExtra("open") == "family") {
             val who = (intent.getStringExtra("who") ?: "").split(",").filter { it.isNotEmpty() }

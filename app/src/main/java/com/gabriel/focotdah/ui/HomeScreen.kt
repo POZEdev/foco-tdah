@@ -83,6 +83,7 @@ class HomeScreen(host: Host) : Screen(host) {
         tools.gravity = android.view.Gravity.CENTER_VERTICAL
         tools.addView(ui.iconButton(icons.view("heart", ui.ink), size = 20, pad = 9) { FamilyFlow.onTap(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
         tools.addView(ui.iconButton(icons.view("drop", ui.ink), size = 20, pad = 9) { WaterUi.show(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
+        tools.addView(ui.iconButton(icons.view("book", ui.ink), size = 20, pad = 9) { StudyUi.open(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
         col.addView(tools, ui.lp(top = 10))
 
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)

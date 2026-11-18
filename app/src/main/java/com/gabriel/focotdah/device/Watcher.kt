@@ -116,6 +116,7 @@ object Watcher {
         }
         val now = System.currentTimeMillis()
         morning(c)
+        family(c)
         val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         // olha os últimos 20 s (os eventos às vezes chegam atrasados) e fica com o app que veio por último para a frente
         val events = usm.queryEvents(now - 20_000, now)
@@ -208,6 +209,48 @@ object Watcher {
             }
             ask(c, pkg, label, minutes, hidden)
         }
+    }
+
+    /** Bom-dia às 8h (uma vez por dia, na primeira vez que a tela acende) e as pausas de 7 min nos dias úteis. */
+    private fun family(c: Context) {
+        try {
+            val s = Store(c)
+            val now = LocalDateTime.now()
+            val day = now.toLocalDate().toEpochDay()
+            if (s.famMorningDay != day && now.hour in 8..11) {
+                s.famMorningDay = day
+                familyNotice(c, 1, "Bom dia para a família", "Toque: o Foco abre cada conversa com o texto pronto. Você só envia.", "", true)
+            }
+            if (now.dayOfWeek.value <= 5) {
+                if (s.famWinDay != day) {
+                    s.famWinDay = day
+                    s.famWinMask = 0
+                }
+                val w = com.gabriel.focotdah.domain.Family.dueWindow(now.hour * 60 + now.minute, s.famWinMask)
+                if (w != null) {
+                    s.famWinMask = s.famWinMask or (1 shl w.first)
+                    val names = com.gabriel.focotdah.domain.Family.terms(w.second.who)
+                    familyNotice(c, 2 + w.first, "Pausa de 7 min", "Beba água, alongue e fale com " + names + ".", w.second.who.joinToString(","), false)
+                }
+            }
+        } catch (e: Exception) { }
+    }
+
+    private fun familyNotice(c: Context, id: Int, title: String, text: String, who: String, withText: Boolean) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("familia", "Família e pausas", NotificationManager.IMPORTANCE_HIGH))
+        val i = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+            .putExtra("open", "family").putExtra("who", who).putExtra("text", withText)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi = PendingIntent.getActivity(c, 30 + id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(c, "familia")
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(4700 + id, n)
     }
 
     /** No expediente, se a principal do dia ainda não foi escolhida: um aviso, uma vez por dia. */

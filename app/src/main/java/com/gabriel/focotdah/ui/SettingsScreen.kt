@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.19", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.20", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -86,6 +86,34 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
         part(parts, "Avisos", "o que guarda, apps e pessoas que passam", "avisos")
         part(parts, "Extras", "botão do Claude, tempo, Bem-estar, tarefas iniciais", "extras")
         root.addView(parts, ui.lp(top = 12))
+
+        val rep = ui.card(padDp = 18)
+        rep.addView(ui.text("Relatório de uso", 13f, ui.dim))
+        rep.addView(ui.text("Tempo por app, WhatsApp e horários de mais uso, hoje e nos últimos 7 dias. Abre o compartilhamento para você enviar.", 14f, ui.ink), ui.lp(top = 8))
+        rep.addView(ui.pill("Gerar relatório", accent = true, small = true) { shareReport() }, ui.lp(top = 12))
+        root.addView(rep, ui.lp(top = 12))
+    }
+
+    private fun shareReport() {
+        val ctx = host.activity
+        val text = com.gabriel.focotdah.domain.UsageReport.build(
+            com.gabriel.focotdah.device.UsageLog.collect(ctx, 7),
+            store.usedSessions(),
+            System.currentTimeMillis(),
+            java.time.ZoneId.systemDefault(),
+            store.workStartHour,
+            store.workEndHour,
+            { pkg -> com.gabriel.focotdah.device.UsageLog.label(ctx, pkg) }
+        )
+        try {
+            val send = Intent(Intent.ACTION_SEND)
+            send.type = "text/plain"
+            send.putExtra(Intent.EXTRA_SUBJECT, "Relatório Foco")
+            send.putExtra(Intent.EXTRA_TEXT, text)
+            ctx.startActivity(Intent.createChooser(send, "Enviar relatório"))
+        } catch (e: Exception) {
+            host.toast("Não consegui abrir o compartilhamento.")
+        }
     }
 
     private fun part(card: LinearLayout, name: String, hint: String, key: String) {

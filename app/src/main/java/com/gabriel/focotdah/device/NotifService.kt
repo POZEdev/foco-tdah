@@ -55,7 +55,11 @@ class NotifService : NotificationListenerService() {
         // pessoas da lista de exceção (ex.: a esposa): a mensagem passa na hora
         val who = (n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "") + " " +
             (n.extras?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: "")
-        if (store.passPeople().any { who.contains(it, ignoreCase = true) }) return
+        if (store.passPeople().any { who.contains(it, ignoreCase = true) }) {
+            // aviso próprio do Foco, com vibração diferente; a original sai para não vibrar duas vezes
+            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) == 0 && Notif.special(this, sbn)) cancelNotification(sbn.key)
+            return
+        }
         val gi = Groups(store).of(pkg)
         if (!NotifPolicy.holds(gi.base, store.notifHold(gi.key))) return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) == 0) {
@@ -80,6 +84,33 @@ object Notif {
 
     fun openAccess(ctx: Context) {
         Device.openSettings(ctx, "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+    }
+
+    private const val SPECIAL = "pessoas_v1"
+
+    /** Mensagem de uma pessoa que passa na hora: aviso próprio, importante, com vibração longa e diferente. */
+    fun special(ctx: Context, sbn: StatusBarNotification): Boolean {
+        return try {
+            val n = sbn.notification
+            val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "Mensagem"
+            val text = n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+            if (title.isBlank() && text.isBlank()) return false
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = NotificationChannel(SPECIAL, "Pessoas que passam na hora", NotificationManager.IMPORTANCE_HIGH)
+            ch.enableVibration(true)
+            ch.vibrationPattern = longArrayOf(0, 400, 150, 400, 150, 900)
+            nm.createNotificationChannel(ch)
+            val b = Notification.Builder(ctx, SPECIAL)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("💗 " + title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+            val pi = n.contentIntent
+            if (pi != null) b.setContentIntent(pi)
+            nm.notify(sbn.key.hashCode(), b.build())
+            true
+        } catch (e: Exception) { false }
     }
 
     /** Mostra só quantos avisos estão guardados (sem dizer de quem nem o quê). Zero apaga. */

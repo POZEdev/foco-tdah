@@ -28,6 +28,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             "avisos" -> "Avisos"
             "extras" -> "Extras"
             "atalhos" -> "Atalhos"
+            "familia" -> "Família"
             else -> "Ajustes"
         }
         root.addView(ui.header(title) { host.back() }, ui.lp())
@@ -38,10 +39,11 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             "avisos" -> notices(root)
             "extras" -> extras(root)
             "atalhos" -> quickSetup(root)
+            "familia" -> familySetup(root)
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.25", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.26", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -84,6 +86,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
         part(parts, "Regras", "modo, trava, horário de trabalho, trava forte", "regras")
         part(parts, "Grupos e apps", "gerenciar grupos, limites, organização padrão", "grupos")
         part(parts, "Avisos", "o que guarda, apps e pessoas que passam", "avisos")
+        part(parts, "Família", "contato e mensagem do bom-dia de cada pessoa", "familia")
         part(parts, "Extras", "botão do Claude, tempo, Bem-estar, tarefas iniciais", "extras")
         root.addView(parts, ui.lp(top = 12))
 
@@ -414,6 +417,59 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
     }
 
     // ---------- Atalhos ----------
+    /** Bom-dia da família: para cada pessoa, o contato do WhatsApp e a mensagem. Separado dos atalhos rápidos. */
+    private fun familySetup(root: LinearLayout) {
+        val ctx = host.activity
+        val Q = com.gabriel.focotdah.device.Quicks
+        val F = com.gabriel.focotdah.domain.Family
+        val intro = ui.card(strong = true, padDp = 18)
+        intro.addView(ui.text("Bom-dia da família", 13f, ui.dim))
+        intro.addView(ui.text("Escolha o contato de cada pessoa e a mensagem que o coração da tela Hoje leva pronta. A ordem é mãe, pai, avô, avó e irmão. Quem não tiver contato é pulado. Isto é separado dos atalhos rápidos.", 14f, ui.ink), ui.lp(top = 8))
+        root.addView(intro, ui.lp(top = 16))
+        for (p in F.ALL) {
+            val card = ui.card(padDp = 18)
+            card.addView(ui.text(p.term.replaceFirstChar { it.uppercase() }, 17f, ui.ink, true))
+            val phone = store.famPhone(p.key)
+            val who = if (phone.isBlank()) "Sem contato escolhido" else store.famName(p.key).ifBlank { "Contato" } + " · +" + phone
+            card.addView(ui.text(who, 13f, if (phone.isBlank()) ui.warn else ui.dim), ui.lp(top = 4))
+            card.addView(ui.text(F.textFor(p.key, store.famMsg(p.key)), 14f, ui.ink), ui.lp(top = 10))
+            val r = ui.row()
+            r.addView(ui.pill(if (phone.isBlank()) "Escolher contato" else "Trocar contato", accent = phone.isBlank(), small = true) {
+                (ctx as? MainActivity)?.pickContact { name, number ->
+                    val n = Q.phone(number)
+                    if (n.length < 12) {
+                        host.toast("Esse contato não tem um celular válido.")
+                    } else {
+                        store.setFamContact(p.key, name.ifBlank { p.term }, n)
+                        host.reload()
+                    }
+                }
+            }, ui.lp(weight = 1f, end = 8))
+            r.addView(ui.pill("Editar mensagem", small = true) { editFamilyMessage(p.key, p.term) }, ui.lp(weight = 1f))
+            card.addView(r, ui.lp(top = 12))
+            root.addView(card, ui.lp(top = 12))
+        }
+    }
+
+    private fun editFamilyMessage(key: String, term: String) {
+        val F = com.gabriel.focotdah.domain.Family
+        ui.dialog { box, d ->
+            box.addView(ui.text("Mensagem para " + term, 20f, ui.ink, true))
+            box.addView(ui.text("É o texto que já vem escrito na conversa. Você só toca em enviar.", 14f, ui.dim), ui.lp(top = 8))
+            var typed = F.textFor(key, store.famMsg(key))
+            box.addView(ui.input("Mensagem", typed, true) { typed = it }, ui.lp(top = 12))
+            val r = ui.row()
+            r.addView(ui.pill("Voltar ao padrão", small = true) { store.setFamMsg(key, ""); d.dismiss(); host.reload() }, ui.lp(weight = 1f, end = 8))
+            r.addView(ui.pill("Salvar", accent = true, small = true) {
+                val t = typed.trim()
+                store.setFamMsg(key, if (t == F.defaultText(key)) "" else t)
+                d.dismiss()
+                host.reload()
+            }, ui.lp(weight = 1f))
+            box.addView(r, ui.lp(top = 16))
+        }
+    }
+
     private fun quickSetup(root: LinearLayout) {
         val ctx = host.activity
         val Q = com.gabriel.focotdah.device.Quicks

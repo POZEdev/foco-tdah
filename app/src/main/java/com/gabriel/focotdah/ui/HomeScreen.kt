@@ -68,8 +68,6 @@ class HomeScreen(host: Host) : Screen(host) {
         head.addView(ui.text(greeting(), 26f, ui.ink, true), ui.lp(weight = 1f, end = 8))
         val icons = Icons(ui)
         val babyOn = today.baby()
-        // coração: bom-dia para a família, uma conversa de cada vez, o Foco segue sozinho para a próxima
-        head.addView(ui.iconButton(icons.view("heart", ui.ink), size = 22, pad = 10) { FamilyFlow.onTap(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
         // favoritos: uma estrela abre um balão com os atalhos; tocou, abriu, o balão fecha
         val quicks = store.quicks()
         if (quicks.isNotEmpty()) {
@@ -79,6 +77,13 @@ class HomeScreen(host: Host) : Screen(host) {
         }
         head.addView(ui.iconButton(icons.view("baby", if (babyOn) ui.dark else ui.ink), accent = babyOn, size = 22, pad = 10) { toggleBaby() }, ui.lpWrap())
         col.addView(head, ui.lp(top = 4))
+
+        // rotina: coração = bom-dia para a família (uma conversa de cada vez); gota = água do dia
+        val tools = ui.row()
+        tools.gravity = android.view.Gravity.CENTER_VERTICAL
+        tools.addView(ui.iconButton(icons.view("heart", ui.ink), size = 20, pad = 9) { FamilyFlow.onTap(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
+        tools.addView(ui.iconButton(icons.view("drop", ui.ink), size = 20, pad = 9) { WaterUi.show(host) }, ui.lpWrap().also { it.marginEnd = ui.dp(8) })
+        col.addView(tools, ui.lp(top = 10))
 
         // agora (à noite vira o fim de dia; com o dia fechado, descanso)
         val dayKey = today.now().toLocalDate().toEpochDay()

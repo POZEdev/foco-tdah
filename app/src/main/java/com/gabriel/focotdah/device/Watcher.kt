@@ -76,6 +76,8 @@ object Watcher {
 
     /** Ao desbloquear, leva ao Hoje em vez de voltar ao app que estava aberto (ligações e navegação ficam como estão). */
     private fun onUnlock(c: Context) {
+        // telinha da água (no máximo a cada 30 min), antes de qualquer outra regra de desbloqueio
+        try { WaterPop.onUnlock(c) } catch (e: Exception) { }
         try {
             if (!AssistantPrefs.homeOnUnlock(c)) return
             if (System.currentTimeMillis() < Store(c).babyUntil) return
@@ -233,7 +235,30 @@ object Watcher {
                     familyNotice(c, 2 + w.first, "Pausa de 7 min", "Beba água, alongue e fale com " + names + ".", w.second.who.joinToString(","), false)
                 }
             }
+            // pausa da água de hora em hora (nas horas das pausas da família, o aviso da família já fala de água)
+            if (com.gabriel.focotdah.domain.Water.hourlyDue(now.hour, now.minute, s.waterHourKey, day)) {
+                s.waterHourKey = day * 24 + now.hour
+                val clash = now.dayOfWeek.value <= 5 && com.gabriel.focotdah.domain.Family.WINDOWS.any { it.hour == now.hour && now.minute >= it.minute }
+                if (!clash) waterNotice(c)
+            }
         } catch (e: Exception) { }
+    }
+
+    private fun waterNotice(c: Context) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("agua", "Pausa da água", NotificationManager.IMPORTANCE_DEFAULT))
+        val i = Intent(c, com.gabriel.focotdah.ui.MainActivity::class.java)
+            .putExtra("open", "water")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi = PendingIntent.getActivity(c, 40, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(c, "agua")
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Pausa da água")
+            .setContentText("Um ou dois copos de 160 ml e um alongamento de 30 s. Toque para anotar.")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(4750, n)
     }
 
     private fun familyNotice(c: Context, id: Int, title: String, text: String, who: String, withText: Boolean) {

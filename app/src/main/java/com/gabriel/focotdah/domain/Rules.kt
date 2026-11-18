@@ -24,7 +24,7 @@ enum class Mode(val label: String) {
 }
 
 /** Como o app abre: direto, direto com aviso de tempo, ou perguntando o propósito. */
-enum class Entry { DIRECT, DIRECT_WITH_LIMIT, PURPOSE }
+enum class Entry { DIRECT, DIRECT_WITH_LIMIT, PURPOSE, WAIT }
 
 object Rules {
     private val FRICTION_GROUPS = setOf(Group.SHOP, Group.VIDEO, Group.OTHER)
@@ -84,11 +84,11 @@ object Rules {
 
     /**
      * WhatsApp aberto por conta própria (sem passar pelo atalho da conversa): pede propósito e tempo em vez de só avisar.
-     * Dentro do bloco de mensagens e ligações ([liberated]) abre direto. Limite escolhido para o app vale sempre.
+     * No expediente (work) o WhatsApp não pede frase: só espera um minuto (WAIT). Dentro do bloco de mensagens e ligações ([liberated]) abre direto. Limite escolhido para o app vale sempre.
      */
-    fun gate(pkg: String, entry: Entry, limit: Int?, liberated: Boolean): Entry =
+    fun gate(pkg: String, entry: Entry, limit: Int?, liberated: Boolean, work: Boolean = false): Entry =
         if (limit == null && entry == Entry.DIRECT_WITH_LIMIT && pkg.startsWith("com.whatsapp")) {
-            if (liberated) Entry.DIRECT else Entry.PURPOSE
+            if (liberated) Entry.DIRECT else if (work) Entry.WAIT else Entry.PURPOSE
         } else entry
 
     /** Espera antes de abrir: 10 s para o que distrai, 3 s para os demais, nada para bancos. */

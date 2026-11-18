@@ -10,7 +10,7 @@ import com.gabriel.focotdah.domain.Quick
 /**
  * Bom-dia e pausas da família: abre a conversa de cada pessoa (com o texto pronto, se for o caso) e,
  * quando você volta ao Foco, segue sozinho para a próxima. O Android não deixa enviar sozinho: você só toca em enviar.
- * As conversas vêm dos favoritos (nome com mãe, pai, avô ou avó). Passa por cima da espera do WhatsApp porque abre pelo Foco.
+ * Os contatos e as mensagens vêm de Ajustes, Família. Passa por cima da espera do WhatsApp porque abre pelo Foco.
  */
 object FamilyFlow {
     private val handler = Handler(Looper.getMainLooper())
@@ -18,8 +18,12 @@ object FamilyFlow {
 
     private fun keys(s: Store): List<String> = s.famQueue.split(",").filter { it.isNotEmpty() }
 
-    private fun resolve(s: Store, key: String): Quick? =
-        s.quicks().firstOrNull { it.kind == "conversa" && Family.matches(it.label, key) }
+    /** O contato escolhido em Ajustes, Família (separado dos favoritos). */
+    private fun resolve(s: Store, key: String): Quick? {
+        val phone = s.famPhone(key)
+        if (phone.isBlank()) return null
+        return Quick("conversa", Quicks.WHATSAPP, phone, s.famName(key).ifBlank { Family.term(key) })
+    }
 
     private fun active(s: Store): Boolean =
         s.famQueue.isNotEmpty() && System.currentTimeMillis() - s.famAt < EXPIRES_MS
@@ -28,12 +32,12 @@ object FamilyFlow {
     fun start(host: Host, wanted: List<String>, withText: Boolean) {
         val s = host.store
         val found = wanted.filter { resolve(s, it) != null }
-        val missing = wanted.filter { resolve(s, it) == null }
+        val missing = wanted.filter { resolve(s, it) == null && it != "irmao" }
         if (found.isEmpty()) {
-            host.toast("Crie favoritos de conversa chamados: " + Family.terms(missing) + ".")
+            host.toast("Escolha os contatos em Ajustes, Família.")
             return
         }
-        if (missing.isNotEmpty()) host.toast("Sem favorito para " + Family.terms(missing) + ". Sigo com os outros.")
+        if (missing.isNotEmpty()) host.toast("Sem contato para " + Family.terms(missing) + ". Sigo com os outros.")
         s.famQueue = found.joinToString(",")
         s.famIdx = 0
         s.famText = withText
@@ -44,7 +48,7 @@ object FamilyFlow {
         val s = host.store
         val key = keys(s).getOrNull(idx) ?: return
         val q = resolve(s, key) ?: return
-        val text = if (s.famText) Family.morningText(Family.term(key)) else ""
+        val text = if (s.famText) Family.textFor(key, s.famMsg(key)) else ""
         val id = if (text.isEmpty()) q.id else q.id + "?text=" + java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
         s.famIdx = idx
         s.famAt = System.currentTimeMillis()

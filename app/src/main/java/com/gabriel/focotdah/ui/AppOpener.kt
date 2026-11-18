@@ -19,7 +19,7 @@ object AppOpener {
 
     /** Abre pela regra do grupo: direto, com aviso de tempo ou pedindo o objetivo. */
     private fun byRule(host: Host, a: AppInfo, g: Group, hiddenNow: Boolean, lim: Int?, today: Today) {
-        val entry = Rules.gate(a.pkg, Rules.entryFor(g, host.store.purposeAll, lim), lim, host.store.commLiberated())
+        val entry = Rules.gate(a.pkg, Rules.entryFor(g, host.store.purposeAll, lim), lim, host.store.commLiberated(), today.work())
         when (entry) {
             Entry.DIRECT -> Device.launch(host.activity, a.pkg)
             Entry.DIRECT_WITH_LIMIT -> {
@@ -27,6 +27,14 @@ object AppOpener {
                 startSession(host, a, "", min, today.queue().firstOrNull()?.title)
                 host.toast(a.label + ": aviso em " + min + " min.")
                 Device.launch(host.activity, a.pkg)
+            }
+            Entry.WAIT -> {
+                // WhatsApp no expediente: espera de 1 minuto, sem frase. Sem "Aparecer por cima", pede o objetivo como antes
+                if (android.provider.Settings.canDrawOverlays(host.activity)) {
+                    com.gabriel.focotdah.device.Cover.showWait(host.activity, a.pkg, a.label, 60, 5, true)
+                } else {
+                    Dialogs.purpose(host, a, g, hiddenNow, lim)
+                }
             }
             Entry.PURPOSE -> {
                 // objetivo ainda valendo (indo e voltando entre apps): continua sem pedir a frase de novo

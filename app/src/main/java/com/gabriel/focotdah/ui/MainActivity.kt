@@ -46,6 +46,16 @@ class MainActivity : Activity(), Host {
         Device.ensureChannel(this)
         store.migrate69()
         store.migrate612()
+        // o Relógio (com o despertador) entra uma vez nos favoritos; sempre liberado
+        if (!store.clockFav) {
+            store.clockFav = true
+            for (p in listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock")) {
+                if (packageManager.getLaunchIntentForPackage(p) != null) {
+                    store.addQuick(com.gabriel.focotdah.domain.Quick("app", p, "", "Relógio"))
+                    break
+                }
+            }
+        }
 
         container = FrameLayout(this)
         dock = android.widget.LinearLayout(this)
@@ -202,6 +212,7 @@ class MainActivity : Activity(), Host {
         val top = stack.lastOrNull() ?: "home"
         // não reconstrói o formulário de edição, para não perder o que foi digitado
         if (!top.startsWith("edit:")) reload()
+        FamilyFlow.onResume(this)
     }
 
     // ---------- efeito flutuante: o menu e o fundo acompanham a inclinação do aparelho ----------
@@ -304,6 +315,15 @@ class MainActivity : Activity(), Host {
             stack.add("more")
             stack.add("notices")
             show("notices", animate = true, forward = true)
+            return
+        }
+        // aviso do bom-dia (8h) ou da pausa da família: abre as conversas em sequência
+        if (intent != null && intent.getStringExtra("open") == "family") {
+            val who = (intent.getStringExtra("who") ?: "").split(",").filter { it.isNotEmpty() }
+            stack.clear()
+            stack.add("home")
+            show("home", animate = false, forward = true)
+            FamilyFlow.start(this, if (who.isEmpty()) com.gabriel.focotdah.domain.Family.MORNING else who, intent.getBooleanExtra("text", true))
             return
         }
         val isHome = intent != null && intent.hasCategory(Intent.CATEGORY_HOME)

@@ -531,7 +531,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private fun needsPurpose(a: AppInfo): Boolean {
         val g = Groups(store).of(a.pkg).base
         val lim = store.limit(a.pkg)
-        return Rules.gate(a.pkg, Rules.entryFor(g, store.purposeAll, lim), lim, store.commLiberated()) == Entry.PURPOSE &&
+        return Rules.gate(a.pkg, Rules.entryFor(g, store.purposeAll, lim), lim, store.commLiberated(), Rules.isWorkTime(java.time.LocalDateTime.now(), store.workStartHour, store.workEndHour)) == Entry.PURPOSE &&
             store.recentGoal(a.pkg) == null
     }
 

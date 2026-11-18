@@ -66,7 +66,8 @@ object UsageReport {
         workStart: Int,
         workEnd: Int,
         label: (String) -> String,
-        whatsapp: String = "com.whatsapp"
+        whatsapp: String = "com.whatsapp",
+        extra: List<String> = emptyList()
     ): String {
         val dayStart = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
         val weekStart = nowMs - 7 * 24 * HOUR
@@ -93,6 +94,10 @@ object UsageReport {
             sb.append("\nSESSÕES DO FOCO (apps abertos com objetivo)\n")
             sb.append("Hoje: ${st.size} · previsto ${st.sumOf { it.planned }} min · real ${st.sumOf { it.actual }} min\n")
             sb.append("7 dias: ${sw.size} · previsto ${sw.sumOf { it.planned }} min · real ${sw.sumOf { it.actual }} min\n")
+        }
+        if (extra.isNotEmpty()) {
+            sb.append("\nOUTROS DADOS DE HOJE\n")
+            for (line in extra) sb.append(line).append('\n')
         }
         return sb.toString()
     }

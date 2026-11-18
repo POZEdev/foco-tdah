@@ -692,6 +692,52 @@ class Store(context: Context) {
         saveQuicks(quicks().filter { !(it.kind == q.kind && it.pkg == q.pkg && it.id == q.id) })
     }
 
+    // ---------- família, relógio, água e estudo (6.23 a 6.25) ----------
+    /** O Relógio entra uma vez nos favoritos. */
+    var clockFav: Boolean
+        get() = sp.getBoolean("clockFav", false)
+        set(v) { sp.edit().putBoolean("clockFav", v).apply() }
+
+    /** Dia do último aviso do bom-dia e das pausas, e quais pausas do dia já avisaram (uma por bit). */
+    var famMorningDay: Long
+        get() = sp.getLong("famMorningDay", -1L)
+        set(v) { sp.edit().putLong("famMorningDay", v).apply() }
+    var famWinDay: Long
+        get() = sp.getLong("famWinDay", -1L)
+        set(v) { sp.edit().putLong("famWinDay", v).apply() }
+    var famWinMask: Int
+        get() = sp.getInt("famWinMask", 0)
+        set(v) { sp.edit().putInt("famWinMask", v).apply() }
+
+    /** Sequência em andamento (chaves separadas por vírgula), posição, última abertura e se leva o texto pronto. */
+    var famQueue: String
+        get() = sp.getString("famQueue", "") ?: ""
+        set(v) { sp.edit().putString("famQueue", v).apply() }
+    var famIdx: Int
+        get() = sp.getInt("famIdx", 0)
+        set(v) { sp.edit().putInt("famIdx", v).apply() }
+    var famAt: Long
+        get() = sp.getLong("famAt", 0L)
+        set(v) { sp.edit().putLong("famAt", v).apply() }
+    var famText: Boolean
+        get() = sp.getBoolean("famText", true)
+        set(v) { sp.edit().putBoolean("famText", v).apply() }
+
+    /** Água de hoje em ml (zera sozinha a cada dia) e quando foi o último aviso. */
+    fun waterToday(day: Long): Int = if (sp.getLong("waterDay", -1L) == day) sp.getInt("waterMl", 0) else 0
+    fun addWater(day: Long, ml: Int) {
+        val now = waterToday(day)
+        sp.edit().putLong("waterDay", day).putInt("waterMl", (now + ml).coerceAtLeast(0)).apply()
+    }
+    var waterAskAt: Long
+        get() = sp.getLong("waterAskAt", 0L)
+        set(v) { sp.edit().putLong("waterAskAt", v).apply() }
+
+    /** Link da conversa de estudo (botão Estudar). */
+    var studyLink: String
+        get() = sp.getString("studyLink", "") ?: ""
+        set(v) { sp.edit().putString("studyLink", v).apply() }
+
     /** Ordem dos grupos e dos apps na roda: 0 = alfabética, 1 = mais usados e mais recentes. */
     var groupOrder: Int
         get() = sp.getInt("groupOrder", 0)

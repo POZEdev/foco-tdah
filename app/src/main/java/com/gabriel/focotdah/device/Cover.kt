@@ -107,6 +107,13 @@ object Cover {
         if (launch) Device.launch(ctx, pkg)
     }
 
+    /** Estender o tempo do WhatsApp no expediente volta à espera (sem brecha de +5 min sem fim). Conversa dos favoritos não entra. */
+    private fun needWait(ctx: Context, pkg: String, goal: String): Boolean {
+        if (!pkg.startsWith("com.whatsapp") || (goal != "espera cumprida" && goal != "dia ruim")) return false
+        val st = Store(ctx)
+        return Rules.isWorkTime(java.time.LocalDateTime.now(), st.workStartHour, st.workEndHour)
+    }
+
     /** O formulário do objetivo, por cima do próprio app. */
     private fun form(ctx: Context, pkg: String, label: String, minutes: Int, delaySec: Int, change: Boolean = false) {
         val b = Builder(ctx)
@@ -207,8 +214,12 @@ object Cover {
         if (now.isNotBlank() && now != "aberto por fora") b.text("Agora: " + now)
         b.primary("Trocar o objetivo") { form(ctx, pkg, label, 10, 0, true) }
         b.secondary("+5 min") {
-            Live.extend(ctx, label)
-            hide(ctx)
+            if (needWait(ctx, pkg, s.sessionGoal ?: "")) {
+                showWait(ctx, pkg, label, 60, 5, false)
+            } else {
+                Live.extend(ctx, label)
+                hide(ctx)
+            }
         }
         b.secondary("Terminei ✔") { finish(ctx, pkg, label) }
         b.secondary("Continuar como está") { hide(ctx) }
@@ -224,11 +235,15 @@ object Cover {
         if (goal.isNotBlank() && goal != "aberto por fora") b.text("Objetivo: " + goal)
         b.text(if (next.isNullOrBlank()) "Sem culpa: volte quando terminar." else "Estender tira tempo de: " + next + ".")
         b.primary("+5 min") {
-            val s = Store(ctx)
-            s.sessionApp = label
-            s.sessionPkg = pkg
-            Live.extend(ctx, label)
-            hide(ctx)
+            if (needWait(ctx, pkg, goal)) {
+                showWait(ctx, pkg, label, 60, 5, false)
+            } else {
+                val s = Store(ctx)
+                s.sessionApp = label
+                s.sessionPkg = pkg
+                Live.extend(ctx, label)
+                hide(ctx)
+            }
         }
         b.secondary("Terminei ✔") { finish(ctx, pkg, label) }
         b.back(label)

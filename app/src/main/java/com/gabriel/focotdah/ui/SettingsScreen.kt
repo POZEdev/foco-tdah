@@ -41,7 +41,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.24", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.25", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -356,6 +356,11 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
         qa.addView(ui.text("Conversa com uma pessoa e luzes, cenas ou câmera dos apps da casa. Abrem direto, sem objetivo.", 14f, ui.ink), ui.lp(top = 8))
         qa.addView(ui.pill("Escolher atalhos", accent = true, small = true) { host.open("settings:atalhos") }, ui.lp(top = 12))
         root.addView(qa, ui.lp(top = 16))
+        val st = ui.card(padDp = 20)
+        st.addView(ui.text("Botão Estudar", 13f, ui.dim))
+        st.addView(ui.text(if (store.studyLink.isBlank()) "Sem conversa escolhida. Só funciona fora do horário de trabalho." else "Abre a conversa de estudos (fora do horário de trabalho).", 14f, ui.ink), ui.lp(top = 8))
+        st.addView(ui.pill("Escolher a conversa de estudos", small = true) { StudyUi.chooseLink(host) }, ui.lp(top = 12))
+        root.addView(st, ui.lp(top = 16))
         val cl = ui.card(padDp = 20)
         cl.addView(ui.text("Botão do Claude", 13f, ui.dim))
         cl.addView(ui.text(if (store.claudeLink.isBlank()) "Abre uma conversa nova." else "Abre a conversa do Foco.", 14f, ui.ink), ui.lp(top = 8))

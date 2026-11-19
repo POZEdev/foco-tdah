@@ -138,7 +138,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         top.gravity = Gravity.CENTER_VERTICAL
         status = ui.text("", 13f, ui.accent, true)
         top.addView(status, ui.lp(weight = 1f))
-        top.addView(ui.pill("✕", small = true) { close() }, ui.lpWrap())
+        top.addView(ui.iconButton(Icons(ui).view("close", ui.ink), size = 14, pad = 9) { close() }, ui.lpWrap())
         box.addView(top, ui.lp())
 
         title = ui.text("", 22f, ui.ink, true)

@@ -164,6 +164,14 @@ class Icons(private val ui: Ui) {
                 b.moveTo(12f, 6.5f); b.lineTo(19f, 5f); b.lineTo(19f, 18f); b.lineTo(12f, 19.5f); b.close()
                 c.drawPath(b, st)
             }
+            "close" -> {
+                c.drawLine(6.5f, 6.5f, 17.5f, 17.5f, st)
+                c.drawLine(17.5f, 6.5f, 6.5f, 17.5f, st)
+            }
+            "plus" -> {
+                c.drawLine(12f, 5.5f, 12f, 18.5f, st)
+                c.drawLine(5.5f, 12f, 18.5f, 12f, st)
+            }
             "tasks" -> {
                 c.drawLine(10f, 7f, 19f, 7f, st); c.drawLine(10f, 12f, 19f, 12f, st); c.drawLine(10f, 17f, 19f, 17f, st)
                 val a = Path()

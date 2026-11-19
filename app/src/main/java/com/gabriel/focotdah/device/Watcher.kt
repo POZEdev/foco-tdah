@@ -135,6 +135,11 @@ object Watcher {
             }
         }
         val pkg = top ?: lastPkg ?: return
+        // marca a última vez que o app da sessão estava na frente: é o fim real do uso
+        run {
+            val ss = Store(c)
+            if (ss.sessionApp != null && ss.sessionPkg == pkg) ss.sessionSeen = now
+        }
         // saiu do app durante a espera: a tela de espera some junto
         val waiting = Cover.waitPkg
         if (waiting != null && pkg != waiting) Cover.hide(c)

@@ -259,7 +259,10 @@ class MainActivity : Activity(), Host {
     private fun endSession() {
         store.closeGoal(System.currentTimeMillis())
         val app = store.sessionApp ?: return
-        val minutes = ((System.currentTimeMillis() - store.sessionStart) / 60_000L).toInt()
+        // o fim real é a última vez que o app estava na frente (e não a hora em que você voltou ao Foco)
+        val nowMs = System.currentTimeMillis()
+        val endMs = if (com.gabriel.focotdah.device.Watcher.accessOn(this)) minOf(nowMs, maxOf(store.sessionSeen, store.sessionStart) + 2_500L) else nowMs
+        val minutes = ((endMs - store.sessionStart) / 60_000L).toInt().coerceAtLeast(0)
         // registra o uso (previsto x real) para os avisos rápidos que vêm depois
         if (store.sessionStart > 0L && minutes in 0..600) {
             val planned = if (store.sessionEnd > store.sessionStart) ((store.sessionEnd - store.sessionStart) / 60_000L).toInt() else 0

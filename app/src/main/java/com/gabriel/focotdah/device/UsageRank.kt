@@ -11,6 +11,20 @@ object UsageRank {
     private var cache: Map<String, Double> = emptyMap()
     private var at = 0L
 
+    /** Os apps usados por último nas últimas 24 horas, do mais recente para o mais antigo. */
+    fun recent(c: Context, max: Int): List<String> {
+        if (!Watcher.accessOn(c)) return emptyList()
+        return try {
+            val now = System.currentTimeMillis()
+            val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            usm.queryAndAggregateUsageStats(now - 24L * 3_600_000L, now)
+                .filter { it.value.lastTimeUsed > 0 && it.value.totalTimeInForeground > 0 }
+                .entries.sortedByDescending { it.value.lastTimeUsed }
+                .map { it.key }
+                .take(max)
+        } catch (e: Exception) { emptyList() }
+    }
+
     fun scores(c: Context): Map<String, Double> {
         val now = System.currentTimeMillis()
         if (now - at < 10 * 60_000L && cache.isNotEmpty()) return cache

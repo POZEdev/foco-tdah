@@ -166,7 +166,10 @@ class WheelScreen(host: Host) : Screen(host) {
                 rr.gravity = android.view.Gravity.CENTER
                 for (a in recApps) {
                     val iv = android.widget.ImageView(host.activity)
-                    iv.setImageDrawable(a.icon)
+                    // cópia própria do ícone: o mesmo Drawable usado na roda ficava sem desenhar aqui
+                    val dr = a.icon
+                    iv.setImageDrawable(dr?.constantState?.newDrawable(host.activity.resources)?.mutate() ?: dr)
+                    iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                     iv.setOnClickListener { lastPkg = a.pkg; AppOpener.open(host, a, groups.of(a.pkg).base) }
                     val ilp = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48))
                     ilp.leftMargin = ui.dp(9)

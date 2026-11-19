@@ -32,6 +32,10 @@ import com.gabriel.focotdah.domain.Assistant
 import com.gabriel.focotdah.domain.DoneEntry
 import com.gabriel.focotdah.domain.Entry
 import com.gabriel.focotdah.domain.FinishNamedAsk
+import com.gabriel.focotdah.domain.PostponeAsk
+import com.gabriel.focotdah.domain.DeleteTaskAsk
+import com.gabriel.focotdah.domain.EditTaskAsk
+import com.gabriel.focotdah.domain.UndoAsk
 import com.gabriel.focotdah.domain.Kind
 import com.gabriel.focotdah.domain.NewTaskAsk
 import com.gabriel.focotdah.domain.Quick
@@ -93,6 +97,7 @@ class AssistantSheet private constructor(private val host: Host, private val typ
     private var ideaBuf = StringBuilder()
     private var unknownText = ""
     private var pendingNotices = false
+    private var pendingDelete: String? = null
     private var ntTitle = ""
     private var ntMin: Int? = null
     private var ntSched: Sched? = null
@@ -368,6 +373,14 @@ class AssistantSheet private constructor(private val host: Host, private val typ
             is FinishNamedAsk -> finishTask(ask.id)
             Ask.StopTask -> stopTask()
             is NewTaskAsk -> { ntTitle = ask.title; ntMin = ask.minutes; ntSched = ask.sched; kind = ""; app = null; askTask() }
+            is PostponeAsk -> postponeTask(ask)
+            is DeleteTaskAsk -> {
+                val td = store.todos().firstOrNull { it.id == ask.id }
+                if (td == null) say("Não achei essa tarefa.", true)
+                else { pendingDelete = td.id; say("Apagar a tarefa " + td.title + "? Diga sim para confirmar.", true) }
+            }
+            is EditTaskAsk -> editTask(ask)
+            is UndoAsk -> undoDone(ask.id)
             Ask.BabyOn -> { store.babyUntil = System.currentTimeMillis() + 2 * 60 * 60_000L; host.reload(); finish(Phrases.say("baby_on", seed)) }
             Ask.BabyOff -> { store.babyUntil = 0L; host.reload(); finish(Phrases.say("baby_off", seed)) }
             Ask.Next -> {
@@ -392,8 +405,8 @@ class AssistantSheet private constructor(private val host: Host, private val typ
                 if (q != null) { Quicks.open(act, store, q); finish("Abrindo " + q.label + ".") } else finish(Phrases.say("unknown", seed))
             }
             is Ask.Chat -> chat(ask.kind)
-            Ask.Yes -> if (pendingNotices) { pendingNotices = false; go("notices") } else say("Sim, o quê? Me diga o que fazer.", true)
-            Ask.No, Ask.Cancel -> finish(Phrases.say("cancelled", seed))
+            Ask.Yes -> if (pendingNotices) { pendingNotices = false; go("notices") } else if (pendingDelete != null) confirmDelete() else say("Sim, o quê? Me diga o que fazer.", true)
+            Ask.No, Ask.Cancel -> { pendingDelete = null; finish(Phrases.say("cancelled", seed)) }
             Ask.Repeat -> say(title.text.toString(), true)
             Ask.Default, is Ask.Minutes -> say("Não tenho nada esperando o tempo. Me diga um app.", true)
             is Ask.Unknown -> {
@@ -664,6 +677,68 @@ class AssistantSheet private constructor(private val host: Host, private val typ
         if (t.once) store.saveTodos(store.todos().filter { it.id != t.id })
         host.reload()
         finish("Feito: " + t.title + ". Bom trabalho!")
+    }
+
+    private fun postponeTask(ask: PostponeAsk) {
+        val todos = store.todos()
+        val today = Today(store)
+        val t = (if (ask.id != null) todos.firstOrNull { it.id == ask.id } else null)
+            ?: todos.firstOrNull { it.id == store.activeId }
+            ?: today.queue().firstOrNull()
+        if (t == null) { say("Qual tarefa você quer adiar?", true); return }
+        store.setSkip(t.id, com.gabriel.focotdah.domain.Planner.skipUntil(ask.p, today.now(), today.zone))
+        store.addSkipLog(t.id, t.title, System.currentTimeMillis())
+        if (store.activeId == t.id) { store.clearActive(); store.commFreeUntil = 0L }
+        host.reload()
+        val whenText = when (ask.p) {
+            com.gabriel.focotdah.domain.Postpone.LATER -> " para mais tarde."
+            com.gabriel.focotdah.domain.Postpone.TOMORROW -> " para amanhã."
+            com.gabriel.focotdah.domain.Postpone.OTHER_DAY -> " para daqui a 2 dias."
+        }
+        finish("Adiei " + t.title + whenText)
+    }
+
+    private fun confirmDelete() {
+        val id = pendingDelete
+        pendingDelete = null
+        val t = store.todos().firstOrNull { it.id == id }
+        if (t == null) { say("Não achei essa tarefa.", true); return }
+        store.saveTodos(store.todos().filter { it.id != t.id })
+        if (store.activeId == t.id) { store.clearActive(); store.commFreeUntil = 0L }
+        host.reload()
+        finish("Apaguei " + t.title + ".")
+    }
+
+    private fun editTask(ask: EditTaskAsk) {
+        val todos = store.todos()
+        val t = todos.firstOrNull { it.id == ask.id }
+        if (t == null) { say("Não achei essa tarefa.", true); return }
+        var nt = t
+        val mins = ask.minutes
+        val start = ask.startMin
+        if (mins != null) nt = nt.copy(minutes = mins)
+        if (start != null) {
+            val len = (t.endMin - t.startMin).coerceAtLeast(30)
+            nt = nt.copy(startMin = start, endMin = (start + len).coerceAtMost(24 * 60))
+        }
+        store.saveTodos(todos.map { if (it.id == t.id) nt else it })
+        host.reload()
+        val parts = ArrayList<String>()
+        if (mins != null) parts.add(mins.toString() + " min")
+        if (start != null) parts.add("às " + (start / 60) + "h" + (if (start % 60 == 0) "" else (start % 60).toString().padStart(2, '0')))
+        finish(t.title + ": " + parts.joinToString(" e ") + ".")
+    }
+
+    private fun undoDone(id: String?) {
+        val log = store.log()
+        val e = (if (id != null) log.lastOrNull { it.id == id } else log.lastOrNull())
+        if (e == null) { say("Não tem nada para desfazer.", true); return }
+        store.removeDone(e)
+        if (store.todos().none { it.id == e.id }) {
+            store.saveTodos(store.todos() + Todo(e.id, e.title.ifBlank { "Tarefa" }, e.minutes.coerceAtLeast(5), "Começar", once = true))
+        }
+        host.reload()
+        finish("Desfiz: " + e.title.ifBlank { "a tarefa" } + " volta para a fila.")
     }
 
     private fun stopTask() {

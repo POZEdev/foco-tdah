@@ -43,7 +43,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
             else -> overview(root)
         }
 
-        root.addView(ui.text("Foco Maria Flor · versão 6.27", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
+        root.addView(ui.text("Foco Maria Flor · versão 6.28", 12f, ui.faint).also { it.gravity = Gravity.CENTER }, ui.lp(top = 16, bottom = 24))
         if (animate) ui.appear(root)
         val sv = ScrollView(host.activity)
         sv.isVerticalScrollBarEnabled = false
@@ -530,7 +530,7 @@ class SettingsScreen(host: Host, private val section: String = "") : Screen(host
         texts.addView(ui.text(q.label, 15f, if (on) ui.ink else ui.dim))
         texts.addView(ui.text(from, 11f, ui.faint))
         r.addView(texts, ui.lp(weight = 1f, end = 8))
-        r.addView(ui.pill(if (on) "✕" else "+", accent = !on, small = true) {
+        r.addView(ui.iconButton(Icons(ui).view(if (on) "close" else "plus", if (on) ui.ink else ui.dark), accent = !on, size = 14, pad = 9) {
             if (on) store.removeQuick(q) else store.addQuick(q)
             host.reload()
         }, ui.lpWrap())

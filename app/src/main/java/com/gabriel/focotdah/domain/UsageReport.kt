@@ -95,11 +95,39 @@ object UsageReport {
             sb.append("Hoje: ${st.size} · previsto ${st.sumOf { it.planned }} min · real ${st.sumOf { it.actual }} min\n")
             sb.append("7 dias: ${sw.size} · previsto ${sw.sumOf { it.planned }} min · real ${sw.sumOf { it.actual }} min\n")
         }
+        extras(sb, week, today, zone, whatsapp)
         if (extra.isNotEmpty()) {
             sb.append("\nOUTROS DADOS DE HOJE\n")
             for (line in extra) sb.append(line).append('\n')
         }
         return sb.toString()
+    }
+
+    private fun two(n: Int): String = n.toString().padStart(2, '0')
+
+    /** Uso por dia nos últimos 7 dias (com aberturas do WhatsApp) e primeiro e último uso de hoje. */
+    private fun extras(sb: StringBuilder, week: List<Use>, today: List<Use>, zone: ZoneId, whatsapp: String) {
+        val names = mapOf(
+            DayOfWeek.MONDAY to "seg", DayOfWeek.TUESDAY to "ter", DayOfWeek.WEDNESDAY to "qua",
+            DayOfWeek.THURSDAY to "qui", DayOfWeek.FRIDAY to "sex", DayOfWeek.SATURDAY to "sáb", DayOfWeek.SUNDAY to "dom"
+        )
+        val perDay = week.groupBy { Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate() }.toSortedMap()
+        if (perDay.isNotEmpty()) {
+            sb.append("\nPOR DIA (7 dias)\n")
+            for ((day, list) in perDay) {
+                sb.append(names[day.dayOfWeek]).append(' ').append(two(day.dayOfMonth)).append('/').append(two(day.monthValue))
+                    .append(": ").append(fmt(list.sumOf { it.endMs - it.startMs }))
+                val wa = list.filter { it.pkg == whatsapp }
+                if (wa.isNotEmpty()) sb.append(" · WhatsApp ").append(opens(wa)).append(" aberturas")
+                sb.append('\n')
+            }
+        }
+        if (today.isNotEmpty()) {
+            val first = Instant.ofEpochMilli(today.minOf { it.startMs }).atZone(zone)
+            val last = Instant.ofEpochMilli(today.maxOf { it.endMs }).atZone(zone)
+            sb.append("Primeiro uso hoje: ").append(two(first.hour)).append('h').append(two(first.minute))
+                .append(" · último: ").append(two(last.hour)).append('h').append(two(last.minute)).append('\n')
+        }
     }
 
     private fun section(

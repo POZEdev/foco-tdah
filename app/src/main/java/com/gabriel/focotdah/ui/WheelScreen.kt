@@ -156,6 +156,25 @@ class WheelScreen(host: Host) : Screen(host) {
             val wp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             wp.topMargin = ui.dp(6)
             root.addView(wheel, wp)
+
+            // recentes: só os ícones dos últimos apps usados, embaixo da roda (as mesmas regras valem ao abrir)
+            val recApps = com.gabriel.focotdah.device.UsageRank.recent(host.activity, 14)
+                .mapNotNull { p -> visible.firstOrNull { it.pkg == p && it.icon != null && it.pkg != host.activity.packageName } }
+                .take(5)
+            if (recApps.isNotEmpty()) {
+                val rr = ui.row()
+                rr.gravity = android.view.Gravity.CENTER
+                for (a in recApps) {
+                    val iv = android.widget.ImageView(host.activity)
+                    iv.setImageDrawable(a.icon)
+                    iv.setOnClickListener { lastPkg = a.pkg; AppOpener.open(host, a, groups.of(a.pkg).base) }
+                    val ilp = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48))
+                    ilp.leftMargin = ui.dp(9)
+                    ilp.rightMargin = ui.dp(9)
+                    rr.addView(iv, ilp)
+                }
+                root.addView(rr, ui.lp(top = 8, bottom = 10))
+            }
         }
 
         load(true)

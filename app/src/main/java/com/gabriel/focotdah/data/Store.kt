@@ -187,6 +187,11 @@ class Store(context: Context) {
         get() = sp.getString("sessionPkg", null)
         set(v) { sp.edit().putString("sessionPkg", v).apply() }
 
+    /** Última vez que o Foco viu o app da sessão na frente (marca o fim real do uso). */
+    var sessionSeen: Long
+        get() = sp.getLong("sessionSeen", 0L)
+        set(v) { sp.edit().putLong("sessionSeen", v).apply() }
+
     var sessionGoal: String?
         get() = sp.getString("sessionGoal", null)
         set(v) { sp.edit().putString("sessionGoal", v).apply() }

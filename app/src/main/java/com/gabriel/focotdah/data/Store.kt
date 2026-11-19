@@ -488,6 +488,19 @@ class Store(context: Context) {
         sp.edit().putString("log", arr.toString()).apply()
     }
 
+    /** Desfaz um "feito": tira essa entrada do registro. */
+    fun removeDone(e: DoneEntry) {
+        val list = log().toMutableList()
+        val i = list.indexOfLast { it.id == e.id && it.epochMs == e.epochMs }
+        if (i < 0) return
+        list.removeAt(i)
+        val arr = JSONArray()
+        for (x in list) {
+            arr.put(JSONObject().put("id", x.id).put("t", x.epochMs).put("m", x.minutes).put("n", x.title))
+        }
+        sp.edit().putString("log", arr.toString()).apply()
+    }
+
     fun skips(): Map<String, Long> {
         val out = HashMap<String, Long>()
         try {

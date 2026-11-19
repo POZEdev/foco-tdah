@@ -66,7 +66,7 @@ class IdeasScreen(host: Host) : Screen(host) {
             texts.addView(ui.text(stamp(t) + " · toque para editar", 12f, ui.faint), ui.lp(top = 4))
             texts.setOnClickListener { editing = t; host.reload() }
             row.addView(texts, ui.lp(weight = 1f, end = 8))
-            row.addView(ui.pill("✕", small = true) {
+            row.addView(ui.iconButton(Icons(ui).view("close", ui.ink), size = 14, pad = 9) {
                 store.removeIdea(t)
                 host.toast("Ideia apagada.")
                 host.reload()

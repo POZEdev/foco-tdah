@@ -293,6 +293,7 @@ object Assistant {
         val n = t.nn()
 
         TaskTalk.create(t.flatMap { it.raw.split(" ") }, java.time.LocalDate.now().dayOfWeek)?.let { return it }
+        TaskEdit.parse(t.flatMap { it.raw.split(" ") }) { matchTask(t, tasks) }?.let { return it }
         idea(t)?.let { return it }
 
         if (has(n, "quantos avisos", "tem aviso", "tem algum aviso", "tem notificacao", "alguma notificacao", "tem algo novo", "chegou algo",

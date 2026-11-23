@@ -418,6 +418,15 @@ class Store(context: Context) {
         sp.edit().putBoolean("mig612", true).apply()
     }
 
+    /** 6.30: avisos da familia e da agua e tarefas da mudanca entram na linha do dia (uma vez). */
+    fun migrate630() {
+        if (sp.getBoolean("mig630", false)) return
+        val list = todos().toMutableList()
+        for (t in Defaults.v630()) if (list.none { it.id == t.id }) list.add(t)
+        saveTodos(list)
+        sp.edit().putBoolean("mig630", true).apply()
+    }
+
     private fun todoToJson(t: Todo): JSONObject {
         val days = JSONArray()
         for (d in t.days) days.put(d.value)

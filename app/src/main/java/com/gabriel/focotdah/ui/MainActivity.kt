@@ -46,6 +46,7 @@ class MainActivity : Activity(), Host {
         Device.ensureChannel(this)
         store.migrate69()
         store.migrate612()
+        store.migrate630()
         // o Relógio (com o despertador) entra uma vez nos favoritos; sempre liberado
         if (!store.clockFav) {
             store.clockFav = true

@@ -61,6 +61,96 @@ object Defaults {
         kind = Kind.CONTACT, offWork = true, priority = 0
     )
 
+    /** 6.30: avisos da familia e da agua viram atividades da linha do dia; mais as tarefas da mudanca. */
+    fun v630(): List<Todo> {
+        val out = mutableListOf<Todo>()
+        out.add(
+            Todo(
+                id = "bomdia_fam", title = "Bom dia para a família", minutes = 7,
+                firstStep = "Abrir cada conversa com o texto pronto e só enviar",
+                startMin = 8 * 60, endMin = 11 * 60, priority = 2
+            )
+        )
+        Family.WINDOWS.forEachIndexed { i, w ->
+            val start = w.hour * 60 + w.minute
+            val names = Family.terms(w.who)
+            out.add(
+                Todo(
+                    id = "fam_" + i, title = "Pausa de 7 min: " + names, minutes = 7,
+                    firstStep = "Beber água, alongar e falar com " + names,
+                    days = WEEKDAYS, startMin = start, endMin = start + 45, priority = 2
+                )
+            )
+        }
+        for (h in listOf(8, 10, 12, 13, 16, 17, 18, 19, 20, 21)) {
+            out.add(
+                Todo(
+                    id = "agua_" + h, title = "Pausa da água", minutes = 2,
+                    firstStep = "Um ou dois copos de 160 ml e um alongamento de 30 s",
+                    startMin = h * 60, endMin = h * 60 + 60, priority = 4
+                )
+            )
+        }
+        out.add(
+            Todo(
+                id = "vistoria_hora", title = "Confirmar com a dona o horário da vistoria (sábado 28/11)", minutes = 10,
+                firstStep = "Mandar mensagem para a dona do apartamento e combinar o horário",
+                kind = Kind.CONTACT, once = true, priority = 0
+            )
+        )
+        out.add(
+            Todo(
+                id = "vistoria", title = "Vistoria do apartamento", minutes = 60,
+                firstStep = "Chegar no horário combinado com a dona e conferir tudo",
+                once = true, days = setOf(DayOfWeek.SATURDAY), priority = 0
+            )
+        )
+        out.add(
+            Todo(
+                id = "fiorino_alugar", title = "Alugar a Fiorino para domingo (29/11)", minutes = 15,
+                firstStep = "Ligar ou chamar quem aluga e fechar o valor",
+                kind = Kind.CONTACT, once = true, priority = 1
+            )
+        )
+        out.add(
+            Todo(
+                id = "fiorino_viagem", title = "Mudança: bate-volta com a Fiorino", minutes = 240,
+                firstStep = "Carregar a Fiorino e seguir para Resende",
+                once = true, days = setOf(DayOfWeek.SUNDAY), priority = 0
+            )
+        )
+        out.add(
+            Todo(
+                id = "eletricista_contato", title = "Pegar com o Dante o contato do eletricista", minutes = 10,
+                firstStep = "Mandar mensagem para o Dante pedindo o contato",
+                kind = Kind.CONTACT, once = true, priority = 1
+            )
+        )
+        out.add(
+            Todo(
+                id = "eletricista_carro", title = "Levar o carro ao eletricista (ABS)", minutes = 120,
+                firstStep = "Combinar o horário e levar o carro",
+                once = true, afterId = "eletricista_contato",
+                days = setOf(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY), priority = 1
+            )
+        )
+        out.add(
+            Todo(
+                id = "pintar_sala", title = "Lixar e pintar a sala e a cozinha", minutes = 90,
+                firstStep = "Forrar o chão, lixar e começar a pintura",
+                once = true, priority = 2
+            )
+        )
+        out.add(
+            Todo(
+                id = "pintar_quarto", title = "Passar massa, lixar e pintar o quarto", minutes = 90,
+                firstStep = "Passar a massa nas falhas da parede",
+                once = true, priority = 2
+            )
+        )
+        return out
+    }
+
     fun todos(): List<Todo> = listOf(
         mensagens(),
         Todo(

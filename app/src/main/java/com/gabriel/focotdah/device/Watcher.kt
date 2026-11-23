@@ -117,9 +117,7 @@ object Watcher {
             return
         }
         val now = System.currentTimeMillis()
-        morning(c)
-        family(c)
-        val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+                        val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         // olha os últimos 20 s (os eventos às vezes chegam atrasados) e fica com o app que veio por último para a frente
         val events = usm.queryEvents(now - 20_000, now)
         lastCheck = now

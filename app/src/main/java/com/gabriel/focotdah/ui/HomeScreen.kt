@@ -518,6 +518,16 @@ class HomeScreen(host: Host) : Screen(host) {
         }
         host.toast(if (frees(t)) "WhatsApp liberado por " + Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar." else Stats.formatMinutes(t.minutes) + ". Eu aviso quando acabar.")
         host.reload()
+        // 6.30: os avisos que eram notificação agora abrem o que fazem
+        if (t.id == "bomdia_fam") {
+            FamilyFlow.start(host, com.gabriel.focotdah.domain.Family.MORNING, true)
+        } else if (t.id.startsWith("fam_")) {
+            val i = t.id.removePrefix("fam_").toIntOrNull()
+            val w = if (i != null) com.gabriel.focotdah.domain.Family.WINDOWS.getOrNull(i) else null
+            if (w != null) FamilyFlow.start(host, w.who, false)
+        } else if (t.id.startsWith("agua_")) {
+            WaterUi.show(host)
+        }
     }
 
     private fun extend(t: Todo) {

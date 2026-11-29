@@ -280,7 +280,10 @@ object AppsGrid {
             when (w) {
                 0 -> {
                     val cats = Cat.values()
-                    val names = (arrayOf("Cada app com o seu") + cats.map { it.label + ": " + it.hint }).toTypedArray()
+                    val nl = ArrayList<String>()
+                    nl.add("Cada app com o seu")
+                    for (ct in cats) nl.add(ct.label + ": " + ct.hint)
+                    val names = nl.toTypedArray()
                     AlertDialog.Builder(a).setTitle("Tipo do grupo").setItems(names) { d, i ->
                         upd { it.copy(cat = if (i == 0) "" else cats[i - 1].name) }
                         d.dismiss()

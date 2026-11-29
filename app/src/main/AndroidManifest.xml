@@ -1,17 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- previsão do tempo (Open-Meteo) -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- perceber apps abertos por fora do Foco (o usuário libera em "Acesso ao uso") -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- trava forte: deixa o Foco vir para a frente por cima do app (não desenha janela por cima) -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-
-    <!-- assistente de voz: ouvir o microfone só depois de tocar no botão -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <intent>
@@ -22,7 +12,6 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <package android:name="com.anthropic.claude" />
-        <package android:name="com.whatsapp" />
     </queries>
 
     <application
@@ -33,11 +22,9 @@
         android:theme="@style/HomeTheme">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name="com.gabriel.aprumo.ui.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:stateNotNeeded="true"
-            android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -51,21 +38,9 @@
             </intent-filter>
         </activity>
 
-        <!-- um app pede para fixar um atalho na tela inicial (luz, cena): vira atalho rápido do Foco -->
-        <activity
-            android:name=".ui.PinActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
-            </intent-filter>
-        </activity>
-
         <service
-            android:name=".device.NotifService"
-            android:label="Foco: central de avisos"
+            android:name="com.gabriel.aprumo.device.NotifService"
+            android:label="Aprumo: central de avisos"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -74,15 +49,7 @@
         </service>
 
         <receiver
-            android:name=".device.TimeUpReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".device.ExtendReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".device.EndDayReceiver"
+            android:name="com.gabriel.aprumo.device.TimeUpReceiver"
             android:exported="false" />
     </application>
 </manifest>

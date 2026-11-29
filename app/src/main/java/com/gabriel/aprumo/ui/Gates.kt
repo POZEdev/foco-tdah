@@ -3,12 +3,11 @@ package com.gabriel.aprumo.ui
 import android.graphics.Color
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.gabriel.aprumo.device.AppInfo
 import com.gabriel.aprumo.device.Device
+import com.gabriel.aprumo.domain.Cat
 import com.gabriel.aprumo.domain.Clock
 import com.gabriel.aprumo.domain.Gate
 import com.gabriel.aprumo.domain.Rules
@@ -23,10 +22,10 @@ object Gates {
         val pending = if (cur != null && !cur.started && cur.start <= Clock.minuteOfDay(now)) cur.title else null
         val g = Rules.decide(cat, now, s.inBlock(now), pending, s.recentOpens(now), s.lastToolPass)
         when (g) {
-            is Gate.Free -> go(a, app, 0)
+            is Gate.Free -> go(a, app, -1)
             is Gate.ToolPass -> {
                 s.lastToolPass = now
-                go(a, app, g.minutes)
+                go(a, app, -1)
             }
             is Gate.ToolChoice -> choice(a, app)
             is Gate.NotStarted -> notStarted(a, app, g)
@@ -35,14 +34,75 @@ object Gates {
         }
     }
 
-    /** Abre o app, registra a troca (sem culpa) e, se tiver tempo, avisa quando acabar. */
+    /** Abertura pedida por voz: já vale como motivo e tempo, então não pergunta de novo. Bloco travado continua valendo. */
+    fun voiceOpen(a: MainActivity, app: AppInfo, minutes: Int?): Boolean {
+        val now = System.currentTimeMillis()
+        val cat = a.store.cat(app.pkg)
+        if (cat == Cat.DISTRACTION && a.store.inBlock(now)) {
+            a.toast("Bloco travado: abra " + app.label + " pela tela Apps.")
+            return false
+        }
+        go(a, app, minutes ?: -1)
+        return true
+    }
+
+    /** Minutos de uso do app, pela regra do tipo (ou o limite que você pôs no app). */
+    private fun minutesFor(a: MainActivity, app: AppInfo, cat: Cat): Int {
+        val now = System.currentTimeMillis()
+        val own = a.store.limit(app.pkg)
+        val block = a.store.inBlock(now)
+        return when (cat) {
+            Cat.ESSENTIAL -> 0
+            Cat.COMM -> if (own > 0) own else Rules.commMinutes(block)
+            Cat.TOOL -> if (own > 0) own else Rules.TOOL_PASS_MIN
+            Cat.DISTRACTION -> if (own > 0) own else if (block) Rules.DIST_LOCKED_MIN else Rules.DIST_MIN
+        }
+    }
+
+    /** Abre o app, registra a troca (sem culpa) e agenda o aviso de fim. minutes -1 = regra do tipo. */
     private fun go(a: MainActivity, app: AppInfo, minutes: Int) {
         val now = System.currentTimeMillis()
+        val cat = a.store.cat(app.pkg)
+        val m = if (minutes >= 0) minutes else minutesFor(a, app, cat)
         a.store.addOpen(now)
-        a.store.logOpen(app.label, now)
+        a.store.logOpen(app.label, now, cat == Cat.DISTRACTION)
         a.closeOverlay()
-        if (minutes > 0) Device.scheduleTimeUp(a, app.label, minutes, a.store.current()?.title)
+        if (m > 0) Device.scheduleTimeBox(a, app.pkg, app.label, m, cat, a.store.current()?.title) else Device.cancelTimeBox(a)
         if (!Device.launch(a, app.pkg)) a.toast("Não consegui abrir " + app.label)
+    }
+
+    /** "Fechar" do aviso: volta para o Aprumo e encerra o app (perde o que estava aberto lá). */
+    fun kill(a: MainActivity, pkg: String) {
+        Device.cancelTimeBox(a)
+        a.closeOverlay()
+        a.show("agora")
+        Device.killLater(a, pkg)
+        val cur = a.store.current()
+        a.toast(if (cur != null) "Fechado. Volta pra " + cur.title + "?" else "Fechado.")
+    }
+
+    /** "+5 min" do aviso: pausa curta mostrando o custo, no máximo 2 por hora. */
+    fun extend(a: MainActivity, pkg: String, label: String) {
+        val u = a.ui
+        val s = a.store
+        val now = System.currentTimeMillis()
+        val cat = s.cat(pkg)
+        val app = AppInfo(pkg, label)
+        val next = s.current()?.title
+        if (s.extensionsLastHour(now) >= Rules.MAX_EXTENSIONS_PER_HOUR) {
+            val c = head(a, "Limite", u.warn, "Já foram 2 extensões nesta hora", "Hora de fechar " + label + ". Se for importante, escolha-o pela tela Apps com um motivo.")
+            c.addView(u.pill("Fechar " + label, primary = true) { kill(a, pkg) }, u.lp(top = 24))
+            c.addView(u.pill("Voltar ao foco") { a.closeOverlay(); a.show("agora") }, u.lp(top = 10))
+            a.overlay(c)
+            return
+        }
+        val body = if (next != null) "Isso tira " + Rules.EXTEND_MIN + " min de " + next + "." else "Respire uma vez. Você escolhe se continua."
+        countdown(a, app, "Mais " + Rules.EXTEND_MIN + " minutos", u.warn, label, body, 5, "Fechar " + label, { kill(a, pkg) }) {
+            s.addExtension(System.currentTimeMillis())
+            Device.scheduleTimeBox(a, pkg, label, Rules.EXTEND_MIN, cat, next)
+            a.closeOverlay()
+            Device.launch(a, pkg)
+        }
     }
 
     private fun head(a: MainActivity, eyebrow: String, color: Int, title: String, body: String): LinearLayout {
@@ -68,10 +128,10 @@ object Gates {
             card.setOnClickListener { onClick() }
             c.addView(card, u.lp(top = 12))
         }
-        option("Consulta rápida", "2 min, passe livre. Aviso suave quando acabar.", true) { go(a, app, Rules.TOOL_PASS_MIN) }
+        option("Consulta rápida", "2 min, passe livre. No fim, pergunta se quer mais.", true) { go(a, app, Rules.TOOL_PASS_MIN) }
         option("Anotar uma ideia", "Fala, salva e volta pra o que estava fazendo.", false) { Capture.show(a, true) }
         option("Abrir por mais tempo", "10 min, depois de respirar 5 segundos.", false) {
-            countdown(a, app, "Ferramenta", u.accent, app.label, "Respire uma vez. Você escolhe se abre.", 5, false) { go(a, app, Rules.LONG_OPEN_MIN) }
+            countdown(a, app, "Ferramenta", u.accent, app.label, "Respire uma vez. Você escolhe se abre.", 5, "Deixar pra lá", { a.closeOverlay() }) { go(a, app, Rules.LONG_OPEN_MIN) }
         }
         c.addView(u.pill("Deixar pra lá", small = true) { a.closeOverlay() }, u.lp(top = 16))
         a.overlay(c)
@@ -104,7 +164,7 @@ object Gates {
                 } else {
                     num.text = ""
                     open.alpha = 1f
-                    open.setOnClickListener { go(a, app, 0) }
+                    open.setOnClickListener { go(a, app, -1) }
                 }
             }
         }
@@ -113,7 +173,9 @@ object Gates {
 
     private fun pause(a: MainActivity, app: AppInfo, seconds: Int) {
         val u = a.ui
-        countdown(a, app, "Distração", u.warn, app.label, "Respire uma vez. Você escolhe se abre.", seconds, false) { go(a, app, 0) }
+        val n = a.store.distOpensToday(app.label, System.currentTimeMillis())
+        val body = if (n >= 2) "Você já abriu " + app.label + " " + n + " vezes hoje." else "Respire uma vez. Você escolhe se abre."
+        countdown(a, app, "Distração", u.warn, app.label, body, seconds, "Deixar pra lá", { a.closeOverlay() }) { go(a, app, -1) }
     }
 
     /** Bloco travado: espera de 1 min e um motivo digitado. Fica registrado, sem bronca. */
@@ -146,7 +208,7 @@ object Gates {
                     num.text = "pode abrir"
                     open.alpha = 1f
                     open.setOnClickListener {
-                        if (reason.text.toString().isBlank()) a.toast("Escreva o motivo primeiro.") else go(a, app, 0)
+                        if (reason.text.toString().isBlank()) a.toast("Escreva o motivo primeiro.") else go(a, app, -1)
                     }
                 }
             }
@@ -154,8 +216,9 @@ object Gates {
         a.handler.postDelayed(tick, 1000)
     }
 
-    /** Contagem de respiro; no fim aparecem "Abrir" e "Deixar pra lá". */
-    private fun countdown(a: MainActivity, app: AppInfo, eyebrow: String, color: Int, title: String, body: String, seconds: Int, locked: Boolean, onOpen: () -> Unit) {
+    /** Contagem de respiro; no fim o botão "Abrir" liga. closeLabel/onClose é a saída (deixar pra lá ou fechar o app). */
+    private fun countdown(a: MainActivity, app: AppInfo, eyebrow: String, color: Int, title: String, body: String, seconds: Int,
+                          closeLabel: String, onClose: () -> Unit, onOpen: () -> Unit) {
         val u = a.ui
         val c = head(a, eyebrow, color, title, body)
         val num = u.text(seconds.toString(), 56f, color, true)
@@ -164,7 +227,7 @@ object Gates {
         val open = u.pill("Abrir " + app.label, primary = true) { }
         open.alpha = 0.4f
         c.addView(open, u.lp(top = 24))
-        c.addView(u.pill("Deixar pra lá") { a.closeOverlay() }, u.lp(top = 10))
+        c.addView(u.pill(closeLabel) { onClose() }, u.lp(top = 10))
         a.overlay(c)
         var left = seconds
         val tick = object : Runnable {
@@ -215,7 +278,8 @@ object Capture {
             if (t.isEmpty()) {
                 a.toast("Nada para enviar.")
             } else {
-                a.store.addIdea(t)
+                val idea = a.store.addIdea(t)
+                a.store.markIdeaSent(idea.id)
                 a.closeOverlay()
                 a.show("agora")
                 val cur = a.store.current()

@@ -44,10 +44,15 @@ class NotifService : NotificationListenerService() {
         val cat = n.category
         if (cat == Notification.CATEGORY_CALL || cat == Notification.CATEGORY_ALARM) return
         if (packageManager.getLaunchIntentForPackage(pkg) == null) return
-        if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val store = Store(this)
         if (!store.notifCenter) return
-        if (store.cat(pkg) == Cat.TOOL) return
+        val cat2 = store.cat(pkg)
+        if (cat2 == Cat.TOOL || cat2 == Cat.ESSENTIAL) return
+        // o resumo do grupo (WhatsApp e outros) também some da barra; as mensagens ficam guardadas uma a uma
+        if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
+            cancelNotification(sbn.key)
+            return
+        }
         val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val convo = n.extras?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
@@ -59,6 +64,5 @@ class NotifService : NotificationListenerService() {
         if (pi != null) HeldBox.intents[id] = pi
         store.addHeld(Held(id, pkg, Device.labelOf(this, pkg), title, text, sbn.postTime))
         cancelNotification(sbn.key)
-        Device.badge(this, store.held().size)
     }
 }

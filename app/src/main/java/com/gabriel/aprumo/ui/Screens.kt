@@ -2,56 +2,48 @@ package com.gabriel.aprumo.ui
 
 import android.app.AlertDialog
 import android.graphics.Color
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import com.gabriel.aprumo.device.Device
 import com.gabriel.aprumo.device.HeldBox
-import com.gabriel.aprumo.domain.Cat
+import com.gabriel.aprumo.device.WxFetch
 import com.gabriel.aprumo.domain.Clock
+import com.gabriel.aprumo.domain.DayItem
 import com.gabriel.aprumo.domain.Profile
 import com.gabriel.aprumo.domain.Task
+import com.gabriel.aprumo.domain.WxText
+import com.gabriel.focotdah.domain.Water
 import java.util.Calendar
 
 /** As telas do protótipo, uma função cada. */
 object Screens {
-    private fun page(a: MainActivity): LinearLayout {
+    fun page(a: MainActivity): LinearLayout {
         val c = a.ui.col()
         c.setPadding(a.ui.dp(24), a.ui.dp(16), a.ui.dp(24), a.ui.dp(16))
         return c
     }
 
-    private fun dateLine(now: Long): String {
+    fun dateLine(now: Long): String {
         val days = arrayOf("Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado")
         val c = Calendar.getInstance()
         c.timeInMillis = now
         return days[c.get(Calendar.DAY_OF_WEEK) - 1] + ", " + c.get(Calendar.DAY_OF_MONTH)
     }
 
-    private fun parseHour(s: String): Int? {
-        val t = s.trim().lowercase().replace("h", ":").replace(".", ":")
-        val parts = t.split(":")
-        val h = parts[0].trim().toIntOrNull() ?: return null
-        val m = if (parts.size > 1 && parts[1].isNotBlank()) (parts[1].trim().toIntOrNull() ?: return null) else 0
-        if (h !in 0..23 || m !in 0..59) return null
-        return h * 60 + m
-    }
-
-    fun addTaskDialog(a: MainActivity) {
+    fun addTaskDialog(a: MainActivity, presetTitle: String = "") {
         val u = a.ui
         val box = u.col()
         box.setPadding(u.dp(20), u.dp(8), u.dp(20), 0)
-        val title = EditText(a); title.hint = "Tarefa (ex.: Piano)"
+        val title = EditText(a); title.hint = "Tarefa (ex.: Piano)"; title.setText(presetTitle)
         val hour = EditText(a); hour.hint = "Hora (ex.: 19:10)"; hour.inputType = InputType.TYPE_CLASS_DATETIME
         val dur = EditText(a); dur.hint = "Minutos (ex.: 20)"; dur.inputType = InputType.TYPE_CLASS_NUMBER
         val first = EditText(a); first.hint = "Primeiro passo (opcional)"
         box.addView(title); box.addView(hour); box.addView(dur); box.addView(first)
         AlertDialog.Builder(a).setTitle("Nova tarefa").setView(box)
             .setPositiveButton("Adicionar") { _, _ ->
-                val st = parseHour(hour.text.toString())
+                val st = Clock.parse(hour.text.toString())
                 val d = dur.text.toString().toIntOrNull() ?: 20
                 if (title.text.isBlank() || st == null) {
                     a.toast("Preciso do nome e de uma hora válida.")
@@ -62,17 +54,31 @@ object Screens {
             }.setNegativeButton("Cancelar", null).show()
     }
 
+    private fun wxLine(w: com.gabriel.aprumo.domain.Wx): String = WxText.icon(w.code) + " " + w.temp + "° " + WxText.rainChip(w)
+
     // ---------- Agora ----------
     fun agora(a: MainActivity): View {
         val u = a.ui
         val s = a.store
         val now = System.currentTimeMillis()
+        val nowMin = Clock.minuteOfDay(now)
         val c = page(a)
         val top = u.row()
         top.addView(u.text("aprumo", 20f, u.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(u.chip("Perfil " + s.profile(now).label, u.accent) { a.show("perfis") })
         c.addView(top)
-        c.addView(u.text(dateLine(now) + ", " + Clock.hhmm(Clock.minuteOfDay(now)), 13f, u.dim), u.lp(top = 18))
+
+        val dateRow = u.row()
+        dateRow.addView(u.text(dateLine(now) + ", " + Clock.hhmm(nowMin), 13f, u.dim), LinearLayout.LayoutParams(0, -2, 1f))
+        val wx = u.chip("Tempo", u.dim) { a.show("tempo") }
+        dateRow.addView(wx)
+        c.addView(dateRow, u.lp(top = 12))
+        val place = s.mainPlaceOrFirst()
+        if (place != null) {
+            val cached = WxFetch.cached(s, place)
+            if (cached != null) wx.text = wxLine(cached)
+            WxFetch.refresh(s, place, false) { w -> wx.text = wxLine(w) }
+        }
         c.addView(u.eyebrow("Agora"), u.lp(top = 2))
 
         val cur = s.current()
@@ -105,148 +111,164 @@ object Screens {
         }
         c.addView(card, u.lp(top = 12))
 
-        val next = s.tasks().filter { !it.done && it.id != cur?.id }.take(2)
-        if (next.isNotEmpty()) {
-            c.addView(u.text("A seguir", 13f, u.dim, true), u.lp(top = 20))
-            for (t in next) {
-                val r = u.row()
-                r.background = u.shape(u.glass, 20, u.line)
-                r.setPadding(u.dp(16), u.dp(14), u.dp(16), u.dp(14))
-                r.addView(u.text(Clock.hhmm(t.start), 13f, u.dim), LinearLayout.LayoutParams(u.dp(56), -2))
-                r.addView(u.text(t.title + ", " + t.dur + " min", 15f, u.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-                c.addView(r, u.lp(top = 8))
-            }
+        // uma frase de insight, sem relatório: só quando uma distração já foi aberta 3 vezes ou mais hoje
+        val top1 = s.topDistractionToday(now)
+        if (top1 != null && top1.second >= 3) {
+            val extra = if (cur != null && !cur.started) " Que tal começar " + cur.title + "?" else ""
+            val ins = u.card(Color.parseColor("#1A8E8BFF"), Color.parseColor("#598E8BFF"), 16, 10)
+            ins.addView(u.text("Hoje você abriu " + top1.first + " " + top1.second + " vezes." + extra, 12f, Color.parseColor("#C9C7FF")))
+            c.addView(ins, u.lp(top = 12))
         }
 
-        val held = s.held().size
+        // a seguir: o próximo item, de tarefa ou de rotina
+        val nextTask = s.tasks().filter { !it.done && it.id != cur?.id }.map { Triple(it.start, it.title + ", " + it.dur + " min", false) }
+        val nextRoutine = s.routineItemsToday(now).filter { !it.done && it.time >= nowMin - 30 }.map { Triple(it.time, it.title, true) }
+        val next = (nextTask + nextRoutine).sortedBy { it.first }.firstOrNull()
+        if (next != null) {
+            c.addView(u.text("A seguir", 13f, u.dim, true), u.lp(top = 16))
+            val r = u.row()
+            r.background = u.shape(u.glass, 20, u.line)
+            r.setPadding(u.dp(16), u.dp(14), u.dp(16), u.dp(14))
+            r.addView(u.text(Clock.hhmm(next.first), 13f, u.dim), LinearLayout.LayoutParams(u.dp(56), -2))
+            r.addView(u.text(next.second, 15f, u.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+            if (next.third) r.addView(u.text("↻", 13f, u.faint))
+            c.addView(r, u.lp(top = 8))
+        }
+
         val tiles = u.row()
-        val avisos = u.card(u.glass, u.line, 20, 14)
-        avisos.addView(u.text("Avisos", 14f, u.ink, true))
-        avisos.addView(u.text(if (held == 0) "nada guardado" else held.toString() + " guardados", 11f, u.dim), u.lp(top = 2))
-        avisos.setOnClickListener { a.show("avisos") }
-        tiles.addView(avisos, u.lp(weight = 1f, right = 10))
-        val blocked = now < s.blockUntil
-        val block = u.card(if (blocked) Color.parseColor("#1F8E8BFF") else u.glass, if (blocked) u.work else u.line, 20, 14)
-        block.addView(u.text(if (blocked) "Bloco travado" else "Travar 60 min", 14f, u.ink, true))
-        block.addView(u.text(if (blocked) "toque para soltar" else "foco sem distração", 11f, u.dim), u.lp(top = 2))
-        block.setOnClickListener {
-            if (blocked) s.blockUntil = 0L else s.blockUntil = now + 60 * 60000L
+        val ml = s.waterMl(now)
+        val water = u.card(Color.parseColor("#1AFFB86B"), Color.parseColor("#4DFFB86B"), 20, 14)
+        water.addView(u.text(Water.fmt(ml) + " de 2 L", 14f, u.ink, true))
+        water.addView(u.text("toque: +1 copo", 11f, u.dim), u.lp(top = 2))
+        water.setOnClickListener {
+            s.addWater(System.currentTimeMillis())
             a.show("agora")
         }
-        tiles.addView(block, u.lp(weight = 1f))
-        c.addView(tiles, u.lp(top = 20))
-        c.addView(u.pill("Nova tarefa", small = true) { addTaskDialog(a) }, u.lp(top = 14))
+        tiles.addView(water, u.lp(weight = 1f, right = 10))
+        val avisos = u.card(u.glass, u.line, 20, 14)
+        avisos.addView(u.text("Avisos", 14f, u.ink, true))
+        val lot = s.nextNoticeLot(now)
+        avisos.addView(u.text(if (lot != null) "próximo lote às " + Clock.hhmm(lot) else "sem mais lotes hoje", 11f, u.dim), u.lp(top = 2))
+        avisos.setOnClickListener { a.show("avisos") }
+        tiles.addView(avisos, u.lp(weight = 1f))
+        c.addView(tiles, u.lp(top = 16))
+
+        val quick = u.row()
+        val baby = s.baby(now)
+        val blocked = now < s.blockUntil
+        val study = u.pill("Estudar", small = true) {
+            if (s.profile(System.currentTimeMillis()) == Profile.WORK && !s.baby(System.currentTimeMillis())) {
+                a.toast("Estudar fica para depois das 17h.")
+            } else {
+                a.sendToClaude("Quero estudar IA e vibe coding agora. Me guie numa sessão ativa de 20 minutos: explique um conceito curto, me peça para praticar e corrija.")
+            }
+        }
+        quick.addView(study, u.lp(weight = 1f, right = 8))
+        val babyBtn = u.pill(if (baby) "Bebê: voltar" else "Bebê, pausar", small = true) {
+            val t = System.currentTimeMillis()
+            s.babyUntil = if (s.baby(t)) 0L else t + 60 * 60000L
+            a.show("agora")
+        }
+        quick.addView(babyBtn, u.lp(weight = 1f, right = 8))
+        val lock = u.pill(if (blocked) "Soltar bloco" else "Travar 60", small = true) {
+            val t = System.currentTimeMillis()
+            s.blockUntil = if (t < s.blockUntil) 0L else t + 60 * 60000L
+            a.show("agora")
+        }
+        quick.addView(lock, u.lp(weight = 1f))
+        c.addView(quick, u.lp(top = 12))
         return c
     }
 
     // ---------- Dia ----------
+    private class Entry(val time: Int, val task: Task?, val item: DayItem?)
+
     fun dia(a: MainActivity): View {
         val u = a.ui
         val s = a.store
         val now = System.currentTimeMillis()
+        val nowMin = Clock.minuteOfDay(now)
         val c = page(a)
-        c.addView(u.eyebrow("Dia"))
-        c.addView(u.title(dateLine(now)), u.lp(top = 4))
-        val tasks = s.tasks()
-        if (tasks.isEmpty()) c.addView(u.text("Sem tarefas. Adicione a primeira na tela Agora.", 14f, u.dim), u.lp(top = 16))
-        for (t in tasks) {
-            val isCur = !t.done && t.id == s.current()?.id
+        val head = u.row()
+        val ht = u.col()
+        ht.addView(u.eyebrow("Dia"))
+        ht.addView(u.title(dateLine(now)), u.lp(top = 4))
+        head.addView(ht, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(u.chip("↻ Rotinas", u.ink) { a.show("rotinas") })
+        c.addView(head)
+
+        val entries = ArrayList<Entry>()
+        for (t in s.tasks()) entries.add(Entry(t.start, t, null))
+        for (i in s.routineItemsToday(now)) entries.add(Entry(i.time, null, i))
+        entries.sortBy { it.time }
+        val curId = s.current()?.id
+        if (entries.isEmpty()) c.addView(u.text("Sem nada hoje. Adicione uma tarefa ou uma rotina.", 14f, u.dim), u.lp(top = 16))
+        for (e in entries) {
+            val t = e.task
+            val it2 = e.item
             val r = u.row()
-            r.background = u.shape(if (isCur) Color.parseColor("#1AD4FF3F") else u.glass, 18, if (isCur) u.accent else u.line)
+            val isCur = t != null && !t.done && t.id == curId
+            val done = if (t != null) t.done else (it2?.done ?: false)
+            val tint = when {
+                isCur -> Color.parseColor("#1AD4FF3F")
+                it2 != null && it2.kind == "agua" -> Color.parseColor("#14FFB86B")
+                it2 != null && it2.kind == "avisos" -> Color.parseColor("#14FFB86B")
+                else -> u.glass
+            }
+            r.background = u.shape(tint, 18, if (isCur) u.accent else u.line)
             r.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12))
-            r.addView(u.text(Clock.hhmm(t.start), 12f, if (isCur) u.accent else u.faint, true), LinearLayout.LayoutParams(u.dp(52), -2))
+            r.addView(u.text(Clock.hhmm(e.time), 12f, if (isCur) u.accent else u.faint, true), LinearLayout.LayoutParams(u.dp(52), -2))
             val tx = u.col()
-            val name = u.text(t.title, 15f, if (t.done) u.faint else u.ink, true)
-            if (t.done) name.paintFlags = name.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            val title = if (t != null) t.title else (it2?.title ?: "")
+            val name = u.text(title, 15f, if (done) u.faint else u.ink, true)
+            if (done) name.paintFlags = name.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             tx.addView(name)
-            tx.addView(u.text(t.dur.toString() + " min" + (if (t.done) ", feito" else if (t.started) ", em andamento" else ""), 12f, u.dim))
+            val sub = if (t != null) t.dur.toString() + " min" + (if (t.done) ", feito" else if (t.started) ", em andamento" else "")
+            else (if (done) "feito" else (it2?.sub ?: ""))
+            if (sub.isNotEmpty()) tx.addView(u.text(sub, 12f, u.dim))
             r.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-            r.setOnClickListener {
-                AlertDialog.Builder(a).setTitle(t.title).setItems(arrayOf("Concluir", "Remarcar +30 min", "Apagar")) { _, w ->
-                    if (w == 0) s.updateTask(t.id) { it.copy(done = true) }
-                    if (w == 1) s.updateTask(t.id) { it.copy(start = (it.start + 30).coerceAtMost(23 * 60 + 59)) }
-                    if (w == 2) s.removeTask(t.id)
-                    a.show("dia")
-                }.show()
+            if (it2 != null) r.addView(u.text("↻", 13f, u.faint))
+            if (t != null) {
+                r.setOnClickListener {
+                    AlertDialog.Builder(a).setTitle(t.title).setItems(arrayOf("Concluir", "Remarcar +30 min", "Apagar")) { _, w ->
+                        if (w == 0) s.updateTask(t.id) { it.copy(done = true) }
+                        if (w == 1) s.updateTask(t.id) { it.copy(start = (it.start + 30).coerceAtMost(23 * 60 + 59)) }
+                        if (w == 2) s.removeTask(t.id)
+                        a.show("dia")
+                    }.show()
+                }
+            } else if (it2 != null) {
+                r.setOnClickListener { routineMenu(a, it2) }
             }
             c.addView(r, u.lp(top = 10))
         }
+        if (nowMin >= 23 * 60) c.addView(u.text("Passou das 23h. Hora de dormir.", 13f, u.work, true), u.lp(top = 12))
+        c.addView(u.text("↻ marca rotina: repete sozinha. Segure em Rotinas para mudar horário, dias ou apagar.", 11f, u.faint), u.lp(top = 12))
         c.addView(u.pill("Nova tarefa", small = true) { addTaskDialog(a) }, u.lp(top = 14))
-        val ideas = s.ideas()
-        if (ideas.isNotEmpty()) {
-            c.addView(u.text("Ideias guardadas", 13f, u.dim, true), u.lp(top = 22))
-            for (i in ideas.takeLast(5).reversed()) {
-                val card = u.card(u.glass, u.line, 16, 12)
-                card.addView(u.text(i, 14f, u.ink))
-                c.addView(card, u.lp(top = 8))
-            }
-        }
-        c.addView(u.pill("Fim de dia", primary = true) { a.show("fimdia") }, u.lp(top = 22))
+        c.addView(u.pill("Fim de dia", primary = true) { a.show("fimdia") }, u.lp(top = 14))
         return c
     }
 
-    // ---------- Apps ----------
-    fun apps(a: MainActivity): View {
-        val u = a.ui
+    /** Toque numa rotina da linha do Dia: fazer, marcar ou editar. */
+    private fun routineMenu(a: MainActivity, it: DayItem) {
         val s = a.store
         val now = System.currentTimeMillis()
-        val c = page(a)
-        c.addView(u.eyebrow("Apps"))
-        c.addView(u.title("Tudo aqui"), u.lp(top = 4))
-        val search = EditText(a)
-        search.hint = "Buscar app"
-        search.setHintTextColor(u.faint)
-        search.setTextColor(u.ink)
-        search.background = u.shape(u.glass, 24, u.line)
-        search.setPadding(u.dp(18), u.dp(12), u.dp(18), u.dp(12))
-        search.inputType = InputType.TYPE_CLASS_TEXT
-        c.addView(search, u.lp(top = 14))
-        c.addView(u.text("Perfil " + s.profile(now).label + ". Toque no tipo para trocar: Ferramenta, Comunicação ou Distração.", 12f, u.dim), u.lp(top = 10))
-        val list = u.col()
-        c.addView(list, u.lp(top = 8))
-        val all = Device.listApps(a)
-
-        fun fill(q: String) {
-            list.removeAllViews()
-            val shown = all.filter { q.isBlank() || it.label.contains(q, ignoreCase = true) }
-            for (cat in Cat.values()) {
-                val group = shown.filter { s.cat(it.pkg) == cat }
-                if (group.isEmpty()) continue
-                val h = u.text(cat.label.uppercase(), 12f, u.faint, true)
-                h.letterSpacing = 0.1f
-                list.addView(h, u.lp(top = 14, bottom = 4, left = 2))
-                for (app in group) {
-                    val r = u.row()
-                    r.background = u.shape(Color.parseColor("#0DFFFFFF"), 18)
-                    r.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8))
-                    r.minimumHeight = u.dp(56)
-                    r.addView(u.initialSquare(app.label, u.colorFor(app.pkg)))
-                    val tx = u.col()
-                    tx.addView(u.text(app.label, 15f, u.ink, true))
-                    val rule = when (cat) {
-                        Cat.TOOL -> "passe de 2 min a cada 30 min"
-                        Cat.COMM -> "avisos em lote, pessoas passam"
-                        Cat.DISTRACTION -> if (s.inBlock(now)) "travado agora" else "pausa antes de abrir"
-                    }
-                    tx.addView(u.text(rule, 11f, u.dim))
-                    r.addView(tx, u.lp(weight = 1f, left = 12))
-                    val color = when (cat) { Cat.TOOL -> u.accent; Cat.COMM -> u.warn; Cat.DISTRACTION -> u.work }
-                    r.addView(u.chip(cat.label, color) {
-                        s.setCat(app.pkg, cat.next())
-                        fill(search.text.toString())
-                    })
-                    r.setOnClickListener { Gates.open(a, app) }
-                    list.addView(r, u.lp(top = 2))
-                }
-            }
+        val labels = ArrayList<String>()
+        val acts = ArrayList<() -> Unit>()
+        when (it.kind) {
+            "agua" -> { labels.add("Bebi 1 copo (160 ml)"); acts.add { s.addWater(now) } }
+            "bomdia" -> { labels.add("Mandar o bom dia"); acts.add { a.show("familia") } }
+            "ligar" -> { labels.add("Abrir a família"); acts.add { a.show("familia") } }
+            "avisos" -> { labels.add("Ver os avisos"); acts.add { a.show("avisos") } }
         }
-        fill("")
-        search.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(e: Editable?) { fill(e?.toString() ?: "") }
-            override fun beforeTextChanged(t: CharSequence?, st: Int, c: Int, af: Int) { }
-            override fun onTextChanged(t: CharSequence?, st: Int, b: Int, c: Int) { }
-        })
-        return c
+        labels.add(if (it.done) "Desmarcar" else "Marcar como feito")
+        acts.add { s.setDone(it.routineId, it.time, now, !it.done) }
+        labels.add("Editar rotina")
+        acts.add { val r = s.routines().firstOrNull { x -> x.id == it.routineId }; if (r != null) Screens2.editRoutine(a, r) }
+        AlertDialog.Builder(a).setTitle(it.title).setItems(labels.toTypedArray()) { _, w ->
+            acts[w]()
+            if (w != labels.size - 1) a.show(a.currentScreen())
+        }.show()
     }
 
     // ---------- Avisos ----------

@@ -30,6 +30,13 @@ class MainActivity : Activity() {
     private var screen = "agora"
     private var voiceCb: ((String) -> Unit)? = null
 
+    /** Sequência do bom-dia à família: quem falta, em que posição está e quando foi aberta a última conversa. */
+    var famQueue: List<com.gabriel.aprumo.domain.Contact> = emptyList()
+    var famIdx = 0
+    var famAt = 0L
+
+    fun currentScreen(): String = screen
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
@@ -63,6 +70,24 @@ class MainActivity : Activity() {
             insets
         }
         show(intent?.getStringExtra("open") ?: "agora")
+        handleExtras(intent)
+    }
+
+    /** Botões do aviso de tempo: "Fechar" encerra o app, "+5 min" pede mais tempo (com custo e limite). */
+    private fun handleExtras(i: Intent?) {
+        if (i == null) return
+        val kill = i.getStringExtra("kill")
+        if (kill != null) {
+            i.removeExtra("kill")
+            Gates.kill(this, kill)
+            return
+        }
+        val ext = i.getStringExtra("extend")
+        if (ext != null) {
+            val label = i.getStringExtra("label") ?: ext
+            i.removeExtra("extend")
+            Gates.extend(this, ext, label)
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -70,11 +95,13 @@ class MainActivity : Activity() {
         setIntent(intent)
         closeOverlay()
         show(intent?.getStringExtra("open") ?: screen)
+        handleExtras(intent)
     }
 
     override fun onResume() {
         super.onResume()
         if (overlayHost.visibility != View.VISIBLE) show(screen)
+        FamilyFlow.onResume(this)
     }
 
     override fun onBackPressed() {
@@ -89,7 +116,12 @@ class MainActivity : Activity() {
         content.removeAllViews()
         val body = when (name) {
             "dia" -> Screens.dia(this)
-            "apps" -> Screens.apps(this)
+            "apps" -> AppsGrid.screen(this)
+            "falar" -> Screens2.falar(this)
+            "rotinas" -> Screens2.rotinas(this)
+            "familia" -> Screens2.familia(this)
+            "tempo" -> TempoScreens.tempo(this)
+            "comparar" -> TempoScreens.comparar(this)
             "avisos" -> Screens.avisos(this)
             "perfis" -> Screens.perfis(this)
             "fimdia" -> Screens.fimDia(this)
@@ -109,7 +141,7 @@ class MainActivity : Activity() {
         bar.background = ui.shape(Color.parseColor("#F01C212E"), 34, ui.line)
         bar.setPadding(ui.dp(10), ui.dp(8), ui.dp(8), ui.dp(8))
         fun tab(label: String, key: String) {
-            val active = screen == key
+            val active = screen == key || (key == "dia" && (screen == "rotinas" || screen == "familia")) || (key == "agora" && (screen == "tempo" || screen == "comparar"))
             val t = ui.text(label, 12f, if (active) ui.bg else ui.dim, true)
             t.gravity = Gravity.CENTER
             t.minHeight = ui.dp(52)
@@ -120,11 +152,11 @@ class MainActivity : Activity() {
         tab("Agora", "agora")
         tab("Dia", "dia")
         tab("Apps", "apps")
-        val mic = ui.text("Falar", 12f, ui.ink, true)
+        val mic = ui.text("Falar", 12f, if (screen == "falar") ui.bg else ui.ink, true)
         mic.gravity = Gravity.CENTER
-        mic.background = ui.shape(Color.parseColor("#14FFFFFF"), 26, Color.parseColor("#33FFFFFF"))
+        mic.background = if (screen == "falar") ui.shape(ui.ink, 26) else ui.shape(Color.parseColor("#14FFFFFF"), 26, Color.parseColor("#33FFFFFF"))
         mic.contentDescription = "Falar com o Aprumo"
-        mic.setOnClickListener { Capture.show(this, true) }
+        mic.setOnClickListener { show("falar") }
         bar.addView(mic, LinearLayout.LayoutParams(ui.dp(64), ui.dp(52)))
         nav.addView(bar, LinearLayout.LayoutParams(-1, -2))
     }

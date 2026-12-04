@@ -69,6 +69,14 @@ class MainActivity : Activity() {
             overlayHost.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
             insets
         }
+        val f = android.content.IntentFilter()
+        f.addAction(Intent.ACTION_PACKAGE_ADDED); f.addAction(Intent.ACTION_PACKAGE_REMOVED); f.addAction(Intent.ACTION_PACKAGE_CHANGED)
+        f.addDataScheme("package")
+        registerReceiver(object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: Intent) { Device.invalidate() }
+        }, f)
+        // aquece a lista de apps e os ícones fora da tela, para a aba Apps abrir na hora
+        Thread { try { for (ap in Device.listApps(this)) Device.icon(this, ap.pkg) } catch (e: Exception) { } }.start()
         show(intent?.getStringExtra("open") ?: "agora")
         handleExtras(intent)
     }

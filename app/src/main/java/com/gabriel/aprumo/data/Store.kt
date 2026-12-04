@@ -23,8 +23,18 @@ class Store(ctx: Context) {
     private val p: SharedPreferences = ctx.getSharedPreferences("aprumo", Context.MODE_PRIVATE)
 
     // ---- tipo de cada app: regra própria do app, senão a do grupo, senão o palpite ----
+    private var catsCache: JSONObject? = null
+    private var groupsCache: List<Group>? = null
+    private var hideCache: Set<String>? = null
+
+    private fun catsObj(): JSONObject {
+        var c = catsCache
+        if (c == null) { c = JSONObject(p.getString("cats", "{}") ?: "{}"); catsCache = c }
+        return c
+    }
+
     private fun catOverride(pkg: String): Cat? {
-        val o = JSONObject(p.getString("cats", "{}") ?: "{}")
+        val o = catsObj()
         val v = o.optString(pkg, "")
         if (v.isEmpty()) return null
         return try { Cat.valueOf(v) } catch (e: Exception) { null }
@@ -46,15 +56,22 @@ class Store(ctx: Context) {
         val o = JSONObject(p.getString("cats", "{}") ?: "{}")
         if (c == null) o.remove(pkg) else o.put(pkg, c.name)
         p.edit().putString("cats", o.toString()).apply()
+        catsCache = null
     }
 
     // ---- esconder no trabalho e limite de tempo por app ----
     fun hiddenAtWork(pkg: String): Boolean {
         val g = groupOf(pkg)
         if (g != null && g.hideWork) return true
-        val a = JSONArray(p.getString("hideWork", "[]") ?: "[]")
-        for (i in 0 until a.length()) if (a.getString(i) == pkg) return true
-        return false
+        var h = hideCache
+        if (h == null) {
+            val a = JSONArray(p.getString("hideWork", "[]") ?: "[]")
+            val set = HashSet<String>()
+            for (i in 0 until a.length()) set.add(a.getString(i))
+            h = set
+            hideCache = set
+        }
+        return h.contains(pkg)
     }
 
     fun setHiddenAtWork(pkg: String, on: Boolean) {
@@ -63,6 +80,7 @@ class Store(ctx: Context) {
         for (i in 0 until a.length()) if (a.getString(i) != pkg) out.put(a.getString(i))
         if (on) out.put(pkg)
         p.edit().putString("hideWork", out.toString()).apply()
+        hideCache = null
     }
 
     /** Limite de tempo do app em minutos; 0 = padrão do tipo. */
@@ -76,6 +94,8 @@ class Store(ctx: Context) {
 
     // ---- grupos de apps ----
     fun groups(): List<Group> {
+        val cached = groupsCache
+        if (cached != null) return cached
         val a = JSONArray(p.getString("groups", "[]") ?: "[]")
         val out = ArrayList<Group>()
         for (i in 0 until a.length()) {
@@ -85,6 +105,7 @@ class Store(ctx: Context) {
             for (j in 0 until m.length()) members.add(m.getString(j))
             out.add(Group(o.getLong("id"), o.getString("name"), o.optString("cat", ""), o.optBoolean("hideWork", false), members))
         }
+        groupsCache = out
         return out
     }
 
@@ -100,6 +121,7 @@ class Store(ctx: Context) {
             a.put(o)
         }
         p.edit().putString("groups", a.toString()).apply()
+        groupsCache = null
     }
 
     fun groupOf(pkg: String): Group? = groups().firstOrNull { it.members.contains(pkg) }

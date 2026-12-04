@@ -20,7 +20,21 @@ import com.gabriel.aprumo.ui.MainActivity
 data class AppInfo(val pkg: String, val label: String)
 
 object Device {
+    @Volatile private var appsCache: List<AppInfo>? = null
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.drawable.Drawable>()
+
+    /** Chamado quando um app é instalado, removido ou atualizado. */
+    fun invalidate() { appsCache = null; iconCache.clear() }
+
     fun listApps(ctx: Context): List<AppInfo> {
+        val c = appsCache
+        if (c != null) return c
+        val r = scanApps(ctx)
+        appsCache = r
+        return r
+    }
+
+    private fun scanApps(ctx: Context): List<AppInfo> {
         val pm = ctx.packageManager
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val out = ArrayList<AppInfo>()
@@ -41,7 +55,13 @@ object Device {
     }
 
     fun icon(ctx: Context, pkg: String): Drawable? {
-        return try { ctx.packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null }
+        val hit = iconCache[pkg]
+        if (hit != null) return hit.constantState?.newDrawable()?.mutate() ?: hit
+        return try {
+            val ic = ctx.packageManager.getApplicationIcon(pkg)
+            iconCache[pkg] = ic
+            ic.constantState?.newDrawable()?.mutate() ?: ic
+        } catch (e: Exception) { null }
     }
 
     fun launch(ctx: Context, pkg: String): Boolean {
